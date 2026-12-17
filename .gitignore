@@ -1,0 +1,20 @@
+node_modules/
+dist/
+out/
+release/
+coverage/
+playwright-report/
+test-results/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# 本地运行数据库（schema.sql / seed.sql 仍随仓库提交）
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+data/
+
+# 注意：.env 为本地演示配置，按作业要求随代码提交，不能在此忽略
