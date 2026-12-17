@@ -94,13 +94,15 @@ MealBox/
 ├─ .env                      # 本地演示配置（DB_PATH 等），随代码提交
 ├─ .gitignore
 ├─ README.md
-├─ 考试.md                    # 七道问答题（交付前完成）
 ├─ package.json
 ├─ package-lock.json
-├─ eslint.config.js
-├─ vitest.config.ts
+├─ electron.vite.config.ts  # 主进程 / preload / renderer 构建配置
+├─ eslint.config.mjs
+├─ vitest.config.mts
 ├─ playwright.config.ts
 ├─ tsconfig.json
+├─ tsconfig.node.json
+├─ tsconfig.web.json
 ├─ database/
 │  ├─ schema.sql             # 建表语句 + 索引
 │  └─ seed.sql               # 演示数据
@@ -133,4 +135,5 @@ MealBox/
 
 - 目标平台：Windows 桌面。
 - 打包：electron-builder 生成可执行程序；压缩包内保留 `.git`、`.env`、SQL、文档与锁文件，不提交 `node_modules` 与构建产物。
+- 交付材料：项目代码与 Git 历史、`database/schema.sql` 与 `database/seed.sql`、`.env`、`README.md`（含运行说明与评分证据索引）、`docs/` 全部文档，以及第 21 章问答文档（交付前完成，其中的事实需能被代码、Git 历史与 docs 印证）。
 - 还原：空库执行 `database/schema.sql` 与 `database/seed.sql` 即可得到演示数据；README 写清导入方式。
