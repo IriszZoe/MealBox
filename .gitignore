@@ -7,6 +7,7 @@ playwright-report/
 test-results/
 *.log
 npm-debug.log*
+*.tsbuildinfo
 .DS_Store
 Thumbs.db
 
