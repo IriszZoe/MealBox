@@ -1,0 +1,188 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  color: #4a2f1b;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  --bg: #fff7ec;
+  --panel: #fffdf9;
+  --sidebar: #ffe8cc;
+  --accent: #e67e22;
+  --accent-soft: #ffe1c2;
+  --border: #f0d4b2;
+  --text: #4a2f1b;
+  --text-muted: #8a6a4f;
+  display: flex;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app[data-skin='fresh_table'] {
+  --bg: #f4fbf1;
+  --panel: #ffffff;
+  --sidebar: #dff2d8;
+  --accent: #5aa469;
+  --accent-soft: #d9f0dc;
+  --border: #c5e3c1;
+  --text: #2f4a33;
+  --text-muted: #6c8a6f;
+}
+
+.app[data-skin='night_diner'] {
+  --bg: #2b2118;
+  --panel: #3a2c20;
+  --sidebar: #231a12;
+  --accent: #f2a65a;
+  --accent-soft: #4b3a2a;
+  --border: #5a4633;
+  --text: #f8e7d2;
+  --text-muted: #c9ab88;
+}
+
+.sidebar {
+  width: 210px;
+  flex-shrink: 0;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  padding: 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+}
+
+.brand-logo {
+  font-size: 24px;
+}
+
+.brand-name {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nav-item:hover {
+  background: var(--accent-soft);
+}
+
+.nav-item.active {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-title h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.topbar-title p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skin-badge {
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+
+.undo-button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.undo-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.content {
+  flex: 1;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.page-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+  min-height: 320px;
+}
+
+.page-card h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.placeholder {
+  color: var(--text-muted);
+}

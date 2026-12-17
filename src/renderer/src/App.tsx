@@ -1,0 +1,92 @@
+import { useEffect, useState } from 'react'
+import { APP_NAME, APP_SLOGAN, SKINS, type SkinId } from '@shared/constants'
+
+type PageId = 'meal' | 'fruit' | 'inventory' | 'shopping' | 'logs' | 'settings'
+
+const NAV_ITEMS: { id: PageId; label: string; icon: string }[] = [
+  { id: 'meal', label: '正餐盲盒', icon: '🍱' },
+  { id: 'fruit', label: '水果盲盒', icon: '🍎' },
+  { id: 'inventory', label: '库存管理', icon: '🧺' },
+  { id: 'shopping', label: '补货清单', icon: '🛒' },
+  { id: 'logs', label: '操作记录', icon: '📜' },
+  { id: 'settings', label: '设置', icon: '⚙️' }
+]
+
+const PAGE_TITLES: Record<PageId, string> = {
+  meal: '正餐盲盒',
+  fruit: '水果盲盒',
+  inventory: '库存管理',
+  shopping: '补货清单',
+  logs: '操作记录',
+  settings: '设置'
+}
+
+function App(): React.JSX.Element {
+  const [page, setPage] = useState<PageId>('meal')
+  const [skin, setSkin] = useState<SkinId>('warm_sun')
+
+  useEffect(() => {
+    let cancelled = false
+    window.mealbox
+      .getAppInfo()
+      .then((info) => {
+        if (!cancelled) setSkin(info.skin)
+      })
+      .catch(() => {
+        // 保留默认皮肤
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const skinName = SKINS.find((item) => item.id === skin)?.name ?? '暖阳厨房'
+
+  return (
+    <div className="app" data-skin={skin}>
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-logo">🍽️</span>
+          <span className="brand-name">{APP_NAME}</span>
+        </div>
+        <nav className="nav">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`nav-item${page === item.id ? ' active' : ''}`}
+              onClick={() => setPage(item.id)}
+            >
+              <span className="nav-icon">{item.icon}</span>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+      </aside>
+
+      <div className="main">
+        <header className="topbar">
+          <div className="topbar-title">
+            <h1>{APP_NAME}</h1>
+            <p>{APP_SLOGAN}</p>
+          </div>
+          <div className="topbar-actions">
+            <span className="skin-badge">皮肤：{skinName}</span>
+            <button type="button" className="undo-button" disabled title="没有可撤销的操作">
+              撤销最近一次
+            </button>
+          </div>
+        </header>
+
+        <main className="content">
+          <section className="page-card">
+            <h2>{PAGE_TITLES[page]}</h2>
+            <p className="placeholder">功能开发中，敬请期待。</p>
+          </section>
+        </main>
+      </div>
+    </div>
+  )
+}
+
+export default App

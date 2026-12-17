@@ -1,0 +1,60 @@
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import Database from 'better-sqlite3'
+
+export type MealBoxDb = Database.Database
+
+export interface InitDatabaseOptions {
+  dbPath: string
+  databaseDir: string
+}
+
+export interface InitDatabaseResult {
+  db: MealBoxDb
+  dbPath: string
+  seeded: boolean
+}
+
+export function openDatabase(dbPath: string): MealBoxDb {
+  if (dbPath !== ':memory:') {
+    mkdirSync(dirname(dbPath), { recursive: true })
+  }
+  const db = new Database(dbPath)
+  db.pragma('foreign_keys = ON')
+  if (dbPath !== ':memory:') {
+    db.pragma('journal_mode = WAL')
+  }
+  return db
+}
+
+export function applySchema(db: MealBoxDb, schemaPath: string): void {
+  db.exec(readFileSync(schemaPath, 'utf8'))
+}
+
+export function countItems(db: MealBoxDb): number {
+  const row = db.prepare('SELECT COUNT(*) AS count FROM items').get() as { count: number }
+  return row.count
+}
+
+export function seedDatabase(db: MealBoxDb, seedPath: string): void {
+  const sql = readFileSync(seedPath, 'utf8')
+  db.transaction(() => {
+    db.exec(sql)
+  })()
+}
+
+export function initDatabase(options: InitDatabaseOptions): InitDatabaseResult {
+  const schemaPath = join(options.databaseDir, 'schema.sql')
+  const seedPath = join(options.databaseDir, 'seed.sql')
+  if (!existsSync(schemaPath)) {
+    throw new Error(`找不到建表脚本：${schemaPath}`)
+  }
+  const db = openDatabase(options.dbPath)
+  applySchema(db, schemaPath)
+  let seeded = false
+  if (countItems(db) === 0 && existsSync(seedPath)) {
+    seedDatabase(db, seedPath)
+    seeded = true
+  }
+  return { db, dbPath: options.dbPath, seeded }
+}

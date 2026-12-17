@@ -1,0 +1,28 @@
+export const APP_NAME = '开饭盲盒'
+export const APP_SLOGAN = '今天吃什么，开一盒就知道。'
+
+export const ITEM_CATEGORIES = ['ingredient', 'snack', 'fruit'] as const
+export type ItemCategory = (typeof ITEM_CATEGORIES)[number]
+
+export const COMBO_TYPES = ['recipe', 'snack_pack', 'fruit_pack'] as const
+export type ComboType = (typeof COMBO_TYPES)[number]
+
+export const OP_TYPES = ['meal', 'snack', 'fruit', 'waste'] as const
+export type OpType = (typeof OP_TYPES)[number]
+
+export const SCENES = ['追剧', '加班', '早餐', '待客', '随便'] as const
+export type Scene = (typeof SCENES)[number]
+
+export const SKINS = [
+  { id: 'warm_sun', name: '暖阳厨房' },
+  { id: 'fresh_table', name: '清新餐桌' },
+  { id: 'night_diner', name: '深夜食堂' }
+] as const
+export type SkinId = (typeof SKINS)[number]['id']
+
+export const WASTE_REASONS = ['坏掉', '过期', '其他'] as const
+export type WasteReason = (typeof WASTE_REASONS)[number]
+
+export const NEAR_EXPIRY_DAYS = 3
+export const MEAL_DEDUP_DAYS = 7
+export const MEAL_DEDUP_FALLBACK_DAYS = 3
