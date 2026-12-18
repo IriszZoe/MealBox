@@ -13,6 +13,7 @@
 ### 1.2 随机
 
 - `settings.fixed_seed` 有值就用它；否则每次抽取生成并记录 seed。
+- 空值语义：`fixed_seed` **trim 后非空**才算“有值”；空字符串 `''`、`NULL`、键缺失三种情况等价，均表示“未设置”（实现时统一按 trim 后判空处理，不区分表示形式）。
 - 同 seed + 同输入 + 同排序 = 同结果。
 - seed 随推荐结果返回，并写入 `operation_logs.payload_json`。
 

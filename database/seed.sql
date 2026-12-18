@@ -1,4 +1,10 @@
--- 开饭盲盒演示数据（v0.1 初版，后续课时可继续丰富）
+-- 开饭盲盒演示数据（v0.2）
+-- 约定：时间戳统一 ISO 8601 UTC（Z 结尾）；expire_date 为 date-only，按本地日期比较。
+-- 演示场景预埋：
+--   - 临期：鸡胸肉、番茄、青菜、豆腐、酸奶、牛奶、蓝莓等（今天 ~ 今天+3 天）
+--   - 已过期：黄瓜（id 15）、猕猴桃（id 34）——用于演示过期食材不可推荐、过期水果不被抽取，只能损耗
+--   - 缺货 / 缺料：虾仁（id 10）、草莓（id 32）库存为 0——用于演示“差一点能做”与补货
+--   - 低库存：土豆（id 5，quantity 1 < min 2）——用于演示库存页“低库存”标签
 PRAGMA foreign_keys = ON;
 
 DELETE FROM operation_logs;
@@ -53,40 +59,40 @@ INSERT INTO items (id, name, category, unit, icon, calories_per_unit, scene_tags
   (34, '猕猴桃', 'fruit', '个', '🥝', 55, '["随便"]', '2026-01-01T00:00:00.000Z');
 
 INSERT INTO inventory (item_id, quantity, expire_date, min_quantity, updated_at) VALUES
-  (1, 2, date('now', '+2 days'), 1, datetime('now')),
-  (2, 6, date('now', '+6 days'), 3, datetime('now')),
-  (3, 3, date('now', '+1 days'), 2, datetime('now')),
-  (4, 2, date('now', '+4 days'), 1, datetime('now')),
-  (5, 2, date('now', '+20 days'), 2, datetime('now')),
-  (6, 2, NULL, 1, datetime('now')),
-  (7, 1, date('now', '+180 days'), 1, datetime('now')),
-  (8, 1, date('now', '+1 days'), 1, datetime('now')),
-  (9, 1, date('now', '+2 days'), 1, datetime('now')),
-  (10, 0, date('now', '+3 days'), 1, datetime('now')),
-  (11, 1, date('now', '+3 days'), 1, datetime('now')),
-  (12, 2, NULL, 1, datetime('now')),
-  (13, 2, date('now', '+10 days'), 1, datetime('now')),
-  (14, 3, date('now', '+2 days'), 2, datetime('now')),
-  (15, 1, date('now', '-1 days'), 1, datetime('now')),
-  (16, 4, date('now', '+15 days'), 2, datetime('now')),
-  (17, 3, date('now', '+5 days'), 2, datetime('now')),
-  (18, 1, date('now', '+7 days'), 1, datetime('now')),
-  (19, 2, date('now', '+30 days'), 1, datetime('now')),
-  (20, 1, date('now', '+45 days'), 1, datetime('now')),
-  (21, 2, date('now', '+20 days'), 1, datetime('now')),
-  (22, 2, date('now', '+1 days'), 1, datetime('now')),
-  (23, 1, date('now', '+60 days'), 1, datetime('now')),
-  (24, 1, date('now', '+25 days'), 1, datetime('now')),
-  (25, 2, date('now', '+90 days'), 1, datetime('now')),
-  (26, 1, date('now', '+40 days'), 1, datetime('now')),
-  (27, 2, date('now', '+2 days'), 1, datetime('now')),
-  (28, 2, date('now', '+30 days'), 1, datetime('now')),
-  (29, 3, date('now', '+5 days'), 1, datetime('now')),
-  (30, 2, date('now', '+1 days'), 1, datetime('now')),
-  (31, 2, date('now', '+7 days'), 1, datetime('now')),
-  (32, 0, date('now', '+2 days'), 1, datetime('now')),
-  (33, 1, date('now', '+2 days'), 1, datetime('now')),
-  (34, 2, date('now', '-1 days'), 1, datetime('now'));
+  (1, 2, date('now', 'localtime', '+2 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (2, 6, date('now', 'localtime', '+6 days'), 3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (3, 3, date('now', 'localtime', '+1 days'), 2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (4, 2, date('now', 'localtime', '+4 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (5, 1, date('now', 'localtime', '+20 days'), 2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (6, 2, NULL, 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (7, 1, date('now', 'localtime', '+180 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (8, 1, date('now', 'localtime', '+1 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (9, 1, date('now', 'localtime', '+2 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (10, 0, date('now', 'localtime', '+3 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (11, 1, date('now', 'localtime', '+3 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (12, 2, NULL, 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (13, 2, date('now', 'localtime', '+10 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (14, 3, date('now', 'localtime', '+2 days'), 2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (15, 1, date('now', 'localtime', '-1 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (16, 4, date('now', 'localtime', '+15 days'), 2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (17, 3, date('now', 'localtime', '+5 days'), 2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (18, 1, date('now', 'localtime', '+7 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (19, 2, date('now', 'localtime', '+30 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (20, 1, date('now', 'localtime', '+45 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (21, 2, date('now', 'localtime', '+20 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (22, 2, date('now', 'localtime', '+1 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (23, 1, date('now', 'localtime', '+60 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (24, 1, date('now', 'localtime', '+25 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (25, 2, date('now', 'localtime', '+90 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (26, 1, date('now', 'localtime', '+40 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (27, 2, date('now', 'localtime', '+2 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (28, 2, date('now', 'localtime', '+30 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (29, 3, date('now', 'localtime', '+5 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (30, 2, date('now', 'localtime', '+1 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (31, 2, date('now', 'localtime', '+7 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (32, 0, date('now', 'localtime', '+2 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (33, 1, date('now', 'localtime', '+2 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  (34, 2, date('now', 'localtime', '-1 days'), 1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
 
 INSERT INTO combos (id, name, type, description, scene_tags, steps_text, created_at) VALUES
   (1, '番茄炒蛋', 'recipe', '经典下饭菜', '["随便","待客","加班"]', '1. 番茄切块，鸡蛋打散。\n2. 热锅下油，炒熟鸡蛋盛出。\n3. 下番茄炒出汁，倒入鸡蛋翻炒调味。', '2026-01-01T00:00:00.000Z'),

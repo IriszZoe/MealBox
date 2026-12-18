@@ -47,6 +47,7 @@
     "files": [
       "out/**/*",
       "database/**/*",
+      ".env",
       "package.json"
     ],
     "win": {

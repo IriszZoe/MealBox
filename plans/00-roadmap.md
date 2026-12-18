@@ -8,7 +8,7 @@
 | 2 | 架构、数据库、分层约定 | `docs/architecture.md`、`docs/database.md`、`docs/layers.md` |
 | 3 | Electron 骨架、ESLint、Vitest、Playwright 冒烟、SQLite 初始化（建表 + 初版 seed） | 可启动空应用、lint/test 命令、`database/schema.sql`、`database/seed.sql`、`src/infrastructure/db.ts` |
 | 4 | domain 推荐 / 抽取 / 卡路里 / 临期纯函数 + 单测 | `src/domain/` + Vitest 单测 |
-| 5 | repository、事务与演示数据校验（schema/seed 已在课时 3 初版落地，本课时按业务补全） | `src/infrastructure/` repositories、repository/事务测试 |
+| 5 | repository、事务与演示数据校验（schema/seed 已在课时 3 初版落地，本课时按业务补全；顺带把 `main/index.ts` 的 `readSkin()` 直接 SQL 替换为 settings repository + 用例） | `src/infrastructure/` repositories、repository/事务测试 |
 | 6 | 正餐盲盒 IPC + UI：场景、推荐、理由、卡路里、做法、缺料 | 首页可用 |
 | 7 | 确认做菜、扣库存、补货、日志、撤销；餐后彩蛋 | 完整正餐闭环 |
 | 8 | 水果盲盒、损耗、库存页、偏爱、皮肤、操作记录；Dogfood | `docs/dogfood.md` + 补充测试 |
@@ -28,3 +28,14 @@
 - [ ] 课时 8：其余功能与 Dogfood
 - [ ] 课时 9：测试、Review、交付
 - [ ] 课时 10：收尾与问答素材
+
+## 测试覆盖落点（对照 `docs/requirements.md` 第 7 节）
+
+| 覆盖项 | 落点课时 | 测试层 |
+|---|---|---|
+| 库存满足可推荐 / 缺料不进候选进缺料列表、卡路里合计、临期加分与理由、偏爱加分与取消、7 天去重 / 撤销恢复 / 3 天降级 / repeatFallback、同 seed 稳定 / 换一批不重复、过期排除 | 课时 4 | domain 单测 |
+| 确认做菜扣库存 / 低库存进补货 / 写 meal 日志、撤销恢复库存与补货清单、过期返回 `EXPIRED_ITEM` 不扣库存、损耗扣库存写 waste 日志、损耗不影响 7 天去重、当天到期允许消耗 | 课时 5 | infrastructure / application 测试（临时 SQLite 事务） |
+| 水果盲盒偏好 / 临期 / 换一批 / 确认扣库存、水果盲盒不受损耗影响、零食彩蛋不受 7 天限制与撤销一致 | 课时 6～8（随功能实现） | application / infrastructure 测试 + E2E |
+| E2E 演示路径（启动→正餐→彩蛋→水果→损耗→撤销→记录→皮肤→重启皮肤仍生效） | 课时 9 | Playwright Electron |
+
+> 环境备注：当前开发会话在 WSL，`node_modules` 为 Windows 侧安装，缺 Linux 版 rolldown 原生绑定，WSL 下 `npm test` 跑不起来；`npm run lint`、`npm run typecheck` 已通过。课时 4 结束前需在 Windows 终端补跑 `npm test` 与 `npm run test:e2e` 确认。

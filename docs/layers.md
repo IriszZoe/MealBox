@@ -89,8 +89,11 @@ shared 可被各层引用（仅类型、常量、错误码、IPC 契约）
 
 ## 6. ESLint 分层检查
 
-- 使用 `no-restricted-imports` 或按目录覆盖规则限制越界引用：
-  - `src/domain/**` 禁止 import `electron`、`better-sqlite3`、`react`、`../application`、`../infrastructure`、`../main`、`../renderer`。
-  - `src/application/**` 禁止 import `electron`、`better-sqlite3`、`react`、`../infrastructure`、`../main`、`../renderer`。
-  - `src/renderer/**` 禁止 import `../main`、`../application`、`../infrastructure`、`../domain`、`better-sqlite3`。
+- 使用 `no-restricted-imports` 按目录覆盖规则限制越界引用：
+  - `src/domain/**` 禁止 import `electron`、`better-sqlite3`、`react`、`react-dom`、Node 内置 I/O 模块（`node:*`、`fs`、`fs/promises`、`path`、`os`、`child_process`、`net`、`http`、`https`）、其他层（`../application/*`、`../infrastructure/*`、`../main/*`、`../preload/*`、`../renderer/*` 及对应 `@application/*`、`@infrastructure/*` 等别名）。
+  - `src/application/**` 禁止 import `electron`、`better-sqlite3`、`react`、`react-dom`、Node 内置 I/O 模块、`../infrastructure/*`、`../main/*`、`../preload/*`、`../renderer/*` 及对应别名。
+  - `src/renderer/**` 禁止 import `electron`、`better-sqlite3`、`../main/*`、`../preload/*`、`../application/*`、`../infrastructure/*`、`../domain/*` 及 `@main/*`、`@preload/*`、`@application/*`、`@infrastructure/*`、`@domain/*` 别名。
+  - `src/preload/**` 禁止 import application / infrastructure / domain / renderer（含别名）。
+  - `src/main/**` 禁止 import renderer / preload（含别名）。
+- 局限：`no-restricted-imports` 的通配模式只能匹配相对或别名路径的字面量，无法拦截刻意绕远的相对路径（如 `../../main`）或动态 `import()`；这类情况依靠本约定 + Review 人工抽查。
 - `npm run lint` 必须通过。
