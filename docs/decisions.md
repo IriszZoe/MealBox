@@ -65,12 +65,12 @@
 - 演示数据故意预埋：黄瓜、猕猴桃已过期（用于演示过期不可推荐 / 抽取只能损耗），虾仁、草莓缺货（用于演示“差一点能做”与补货），土豆 `quantity 1 < min 2`（用于演示低库存标签）。详见 `database/seed.sql` 头部注释与 `docs/database.md` 第 4 节。
 - 打包配置：`electron-builder` 的 `build.files` 加入 `.env`，保证打包版启动时 `loadEnvFile` 能读取本地演示配置；.env 随代码提交、内容仅限本地演示配置。
 
-### 1.10 为什么把开发与运行环境统一到 WSL
+### 1.10 为什么把项目与开发运行环境统一到 WSL
 
-- 背景：项目位于 Windows 盘的 `/mnt/d/YYT/MealBox`，最初依赖在 Windows 侧安装，导致在 WSL 中缺少 Linux 原生绑定（rolldown、Electron），且跨文件系统 I/O 极慢（一次 ESLint 需数分钟）。
-- 决定：WSL 承担开发、构建、单测与 E2E（借助 WSLg 运行 Electron 窗口）；`node_modules` 实际安装到 Linux 文件系统的 `~/mealbox-env/node_modules`，项目内用符号链接接入，`.gitignore` 改为 `node_modules` 以同时忽略符号链接。Electron 运行所需的 `libnss3`/`libnspr4`/`libasound` 以用户级解压 + `LD_LIBRARY_PATH` 注入，不依赖 sudo。
-- 理由：Linux 原生依赖与源码路径一致，Lint 从数分钟降到数秒，单测/E2E 可在 WSL 内直接验证。
-- 影响：`npm ci` 在 WSL 中使用 `--ignore-scripts`（本机无 make，better-sqlite3 走预编译），Electron 二进制需单独获取；这些属于开发环境配置，不改变项目代码与 Windows 交付方式。
+- 背景：项目最初位于 Windows 盘的 `/mnt/d/YYT/MealBox`，依赖在 Windows 侧安装，导致 WSL 中缺少 Linux 原生绑定（rolldown、Electron），且跨文件系统 I/O 极慢（一次 ESLint 需数分钟）。
+- 决定：项目整体迁移到 Linux 文件系统 `~/MealBox`，WSL 承担开发、构建、单测与 E2E（借助 WSLg 运行 Electron 窗口）；`node_modules` 直接安装在项目目录内。Electron Linux 二进制手动获取，运行所需的 `libnss3`/`libnspr4`/`libasound` 等 `*.so*` 放入 `electron/dist/`，利用 Electron 自带 RPATH `$ORIGIN` 加载，不依赖 sudo 或额外环境变量。
+- 理由：Linux 原生依赖与源码路径一致，Lint 从数分钟降到数秒，单测/E2E 可在 WSL 内直接验证，且不再依赖 `/mnt/d` 符号链接技巧。
+- 影响：`npm ci` 在 WSL 中使用 `--ignore-scripts`（本机无 make，better-sqlite3 走预编译），Electron 二进制与运行库需按上述方式准备；这些属于开发环境配置，不改变项目代码与 Windows 交付方式。
 
 ## 2. AI 生成与人工审查
 

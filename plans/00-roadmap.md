@@ -38,4 +38,4 @@
 | 水果盲盒偏好 / 临期 / 换一批 / 确认扣库存、水果盲盒不受损耗影响、零食彩蛋不受 7 天限制与撤销一致 | 课时 6～8（随功能实现） | application / infrastructure 测试 + E2E |
 | E2E 演示路径（启动→正餐→彩蛋→水果→损耗→撤销→记录→皮肤→重启皮肤仍生效） | 课时 9 | Playwright Electron |
 
-> 环境备注：开发与运行已统一到 WSL（Ubuntu + WSLg）。依赖装在 Linux 文件系统 `~/mealbox-env/node_modules`，项目内的 `node_modules` 为指向它的符号链接（避免 `/mnt/d` 跨文件系统 I/O 极慢，也绕开 WSL 与 Windows 二进制不兼容）；`npm ci` 使用 `--ignore-scripts`，better-sqlite3 直接走预编译 `linux-x64.node`，Electron Linux 二进制手动下载解压；Electron 运行所需 `libnss3`/`libnspr4`/`libasound` 解压在 `~/.local/electron-libs`，通过 `~/.bashrc` 的 `LD_LIBRARY_PATH` 注入（无需 sudo）。WSL 下 `npm run lint`、`npm run typecheck`、`npm test`、`npm run test:e2e` 均已通过。
+> 环境备注：项目与开发运行环境已统一到 WSL（Ubuntu + WSLg），项目位于 `~/MealBox`（Linux 文件系统），依赖在同目录 `node_modules`。`npm ci` 在 WSL 中使用 `--ignore-scripts`（本机无 make，better-sqlite3 直接走预编译 `linux-x64.node`）；Electron Linux 二进制手动获取后，把运行所需的 `libnss3`/`libnspr4`/`libasound` 等 `*.so*` 放入 `electron/dist/`，借助 Electron 自带 RPATH `$ORIGIN` 直接加载，无需 sudo 或额外 `LD_LIBRARY_PATH`。WSL 下 `npm run lint`、`npm run typecheck`、`npm test`、`npm run test:e2e` 均已通过。
