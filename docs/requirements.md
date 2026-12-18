@@ -15,7 +15,7 @@
 
 - 目标用户：有选择困难的人。
 - 项目形态：本地桌面应用（Electron），不做 Web 部署，不做登录。
-- 运行环境：Windows 桌面，Node.js LTS + npm。
+- 运行环境：WSL（Ubuntu + WSLg）桌面，Node.js LTS + npm（WSL 与 Electron 运行库准备见 README 与 `docs/decisions.md` 1.10、1.11）。
 
 ## 2. 范围与边界
 

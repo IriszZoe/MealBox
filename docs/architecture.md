@@ -22,7 +22,7 @@
 2. **测试工具链成熟**：Vitest 对 AI 生成的测试友好；Playwright 原生支持 Electron 自动化，可以验证从启动到核心流程的真实路径。
 3. **安全边界清晰**：SQLite 只在主进程通过 better-sqlite3 访问，渲染进程通过 preload 暴露的白名单 API 调用 IPC，不直接接触文件系统和数据库。
 4. **本地桌面形态**：离线可用、无需服务器、无需登录，符合“本地餐桌决策工具”的定位。
-5. **可交付**：electron-builder 可以打包为 Windows 可执行文件，老师解压即可运行。
+5. **可交付**：electron-builder 可以打包为 Linux 可执行程序（WSL 桌面），配合 README 的环境说明即可运行。
 
 ## 3. 进程模型与分层
 
@@ -133,7 +133,7 @@ MealBox/
 
 ## 8. 部署与交付
 
-- 目标平台：Windows 桌面。
-- 打包：electron-builder 生成可执行程序；压缩包内保留 `.git`、`.env`、SQL、文档与锁文件，不提交 `node_modules` 与构建产物。
-- 交付材料：项目代码与 Git 历史、`database/schema.sql` 与 `database/seed.sql`、`.env`、`README.md`（含运行说明与评分证据索引）、`docs/` 全部文档，以及第 21 章问答文档（交付前完成，其中的事实需能被代码、Git 历史与 docs 印证）。
+- 目标平台：WSL（Ubuntu + WSLg）桌面。
+- 打包：electron-builder 生成 Linux 可执行程序（WSL 桌面）；压缩包内保留 `.git`、`.env`、SQL、文档与锁文件，不提交 `node_modules` 与构建产物。WSL 环境与 Electron 运行库准备方式在 README 说明（见 `docs/decisions.md` 1.10、1.11）。
+- 交付材料：项目代码与 Git 历史、`database/schema.sql` 与 `database/seed.sql`、`.env`、`README.md`（含 WSL 运行说明与评分证据索引）、`docs/` 全部文档，以及第 21 章问答文档 `docs/qa.md`（交付前完成，其中的事实需能被代码、Git 历史与 docs 印证）。
 - 还原：空库执行 `database/schema.sql` 与 `database/seed.sql` 即可得到演示数据；README 写清导入方式。

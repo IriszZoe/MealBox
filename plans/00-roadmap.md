@@ -1,6 +1,8 @@
 # MealBox 开发路线图（10 课时）
 
 > 每个课时至少一个 Git commit；文档与测试跟功能同步推进。
+>
+> 剩余排期优先级：先保证正餐盲盒核心闭环（推荐 → 确认做菜扣库存/补货/日志 → 撤销）及其 domain / application / infrastructure 自动化测试，再补餐后彩蛋、水果盲盒、损耗、皮肤等延伸功能与界面打磨；E2E、Review 与交付放最后。
 
 | 课时 | 目标 | 产出 |
 |---|---|---|
@@ -9,11 +11,11 @@
 | 3 | Electron 骨架、ESLint、Vitest、Playwright 冒烟、SQLite 初始化（建表 + 初版 seed） | 可启动空应用、lint/test 命令、`database/schema.sql`、`database/seed.sql`、`src/infrastructure/db.ts` |
 | 4 | domain 推荐 / 抽取 / 卡路里 / 临期纯函数 + 单测 | `src/domain/` + Vitest 单测 |
 | 5 | repository、事务与演示数据校验（schema/seed 已在课时 3 初版落地，本课时按业务补全；顺带把 `main/index.ts` 的 `readSkin()` 直接 SQL 替换为 settings repository + 用例） | `src/infrastructure/` repositories、repository/事务测试 |
-| 6 | 正餐盲盒 IPC + UI：场景、推荐、理由、卡路里、做法、缺料 | 首页可用 |
-| 7 | 确认做菜、扣库存、补货、日志、撤销；餐后彩蛋 | 完整正餐闭环 |
+| 6 | 正餐盲盒用例 + IPC + 界面：场景、推荐、理由、卡路里、做法、缺料；同步补对应自动化测试 | 首页可用、推荐测试通过 |
+| 7 | 确认做菜、扣库存、补货、日志、撤销；餐后彩蛋；同步补事务与撤销测试 | 完整正餐闭环 + 核心闭环自动化测试通过 |
 | 8 | 水果盲盒、损耗、库存页、偏爱、皮肤、操作记录；Dogfood | `docs/dogfood.md` + 补充测试 |
-| 9 | 补 E2E、Review、修回归、导出 SQL、README、打包、空目录试跑 | `docs/review.md`、`README.md`、交付包 |
-| 10 | 机动、问答素材整理、最终检查 | 问答文档素材、交付检查清单 |
+| 9 | 补 E2E、Review、修回归、导出 SQL、README（含 WSL 运行与导入说明）、打包（WSL 桌面）、空目录试跑 | `docs/review.md`、`README.md`、交付包 |
+| 10 | 机动、问答文档整理、最终检查 | `docs/qa.md`、交付检查清单 |
 
 ## 状态
 
@@ -38,4 +40,4 @@
 | 水果盲盒偏好 / 临期 / 换一批 / 确认扣库存、水果盲盒不受损耗影响、零食彩蛋不受 7 天限制与撤销一致 | 课时 6～8（随功能实现） | application / infrastructure 测试 + E2E |
 | E2E 演示路径（启动→正餐→彩蛋→水果→损耗→撤销→记录→皮肤→重启皮肤仍生效） | 课时 9 | Playwright Electron |
 
-> 环境备注：项目与开发运行环境已统一到 WSL（Ubuntu + WSLg），项目位于 `~/MealBox`（Linux 文件系统），依赖在同目录 `node_modules`。`npm ci` 在 WSL 中使用 `--ignore-scripts`（本机无 make，better-sqlite3 直接走预编译 `linux-x64.node`）；Electron Linux 二进制手动获取后，把运行所需的 `libnss3`/`libnspr4`/`libasound` 等 `*.so*` 放入 `electron/dist/`，借助 Electron 自带 RPATH `$ORIGIN` 直接加载，无需 sudo 或额外 `LD_LIBRARY_PATH`。WSL 下 `npm run lint`、`npm run typecheck`、`npm test`、`npm run test:e2e` 均已通过。
+> 环境备注：项目与开发运行环境已统一到 WSL（Ubuntu + WSLg），项目位于 `~/MealBox`（Linux 文件系统），依赖在同目录 `node_modules`。`npm ci` 在 WSL 中使用 `--ignore-scripts`（本机无 make，better-sqlite3 直接走预编译 `linux-x64.node`）；Electron Linux 二进制手动获取后，把运行所需的 `libnss3`/`libnspr4`/`libasound` 等 `*.so*` 放入 `electron/dist/`，借助 Electron 自带 RPATH `$ORIGIN` 直接加载，无需 sudo 或额外 `LD_LIBRARY_PATH`。WSL 下 `npm run lint`、`npm run typecheck`、`npm test`、`npm run test:e2e` 均已通过；交付目标平台同为 WSL（Ubuntu + WSLg）桌面（见 `docs/decisions.md` 1.11）。

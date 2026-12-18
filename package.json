@@ -50,7 +50,7 @@
       ".env",
       "package.json"
     ],
-    "win": {
+    "linux": {
       "target": "dir"
     }
   }

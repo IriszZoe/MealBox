@@ -70,7 +70,14 @@
 - 背景：项目最初位于 Windows 盘的 `/mnt/d/YYT/MealBox`，依赖在 Windows 侧安装，导致 WSL 中缺少 Linux 原生绑定（rolldown、Electron），且跨文件系统 I/O 极慢（一次 ESLint 需数分钟）。
 - 决定：项目整体迁移到 Linux 文件系统 `~/MealBox`，WSL 承担开发、构建、单测与 E2E（借助 WSLg 运行 Electron 窗口）；`node_modules` 直接安装在项目目录内。Electron Linux 二进制手动获取，运行所需的 `libnss3`/`libnspr4`/`libasound` 等 `*.so*` 放入 `electron/dist/`，利用 Electron 自带 RPATH `$ORIGIN` 加载，不依赖 sudo 或额外环境变量。
 - 理由：Linux 原生依赖与源码路径一致，Lint 从数分钟降到数秒，单测/E2E 可在 WSL 内直接验证，且不再依赖 `/mnt/d` 符号链接技巧。
-- 影响：`npm ci` 在 WSL 中使用 `--ignore-scripts`（本机无 make，better-sqlite3 走预编译），Electron 二进制与运行库需按上述方式准备；这些属于开发环境配置，不改变项目代码与 Windows 交付方式。
+- 影响：`npm ci` 在 WSL 中使用 `--ignore-scripts`（本机无 make，better-sqlite3 走预编译），Electron 二进制与运行库需按上述方式准备；这些属于开发环境配置，不改变项目代码；交付目标平台随后在 1.11 调整为 WSL。
+
+### 1.11 为什么交付目标平台从 Windows 改为 WSL
+
+- 背景：开发、构建、单测与 E2E 已全部在 WSL（Ubuntu + WSLg）完成并验证，Windows 侧缺少打包与运行验证环境。
+- 决定：交付目标平台改为 WSL（Ubuntu + WSLg）桌面，`electron-builder` 打包配置由 `win` 调整为 `linux`；README 写明 WSL 环境要求、Electron 运行库准备与启动步骤。
+- 理由：交付环境与已验证的开发测试环境一致，避免 Windows 侧未验证的打包与原生模块风险。
+- 取舍：使用者需在 WSL 桌面环境运行；WSLg 与 Electron 运行库准备方式由 README 说明（见 1.10）。
 
 ## 2. AI 生成与人工审查
 
