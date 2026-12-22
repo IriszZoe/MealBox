@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { APP_NAME, APP_SLOGAN, SKINS, type SkinId } from '@shared/constants'
 import type { AppInfo } from '@shared/types'
+import { MealPage } from './pages/MealPage'
 
 type PageId = 'meal' | 'fruit' | 'inventory' | 'shopping' | 'logs' | 'settings'
 
@@ -85,10 +86,14 @@ function App(): React.JSX.Element {
         </header>
 
         <main className="content">
-          <section className="page-card">
-            <h2>{PAGE_TITLES[page]}</h2>
-            <p className="placeholder">功能开发中，敬请期待。</p>
-          </section>
+          {page === 'meal' ? (
+            <MealPage />
+          ) : (
+            <section className="page-card">
+              <h2>{PAGE_TITLES[page]}</h2>
+              <p className="placeholder">功能开发中，敬请期待。</p>
+            </section>
+          )}
         </main>
       </div>
     </div>

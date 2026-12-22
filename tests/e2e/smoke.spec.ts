@@ -38,3 +38,32 @@ test('启动后显示项目名、slogan 与左侧导航', async () => {
   await window.getByRole('button', { name: '库存管理' }).click()
   await expect(window.getByRole('heading', { name: '库存管理' })).toBeVisible()
 })
+
+test('正餐盲盒：点今天吃什么得到推荐卡与理由', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  await window.getByRole('button', { name: '库存管理' }).click()
+  await window.getByRole('button', { name: '正餐盲盒' }).click()
+
+  await window.getByRole('button', { name: '今天吃什么' }).click()
+
+  const card = window.getByRole('region', { name: '推荐卡' })
+  await expect(card).toBeVisible()
+  await expect(card.locator('.calorie-badge')).toContainText('kcal')
+  await expect(card.locator('.reason-chip').first()).toBeVisible()
+  await expect(card.getByRole('button', { name: '换一批' })).toBeEnabled()
+  await expect(window.getByRole('region', { name: '差一点能做' })).toBeVisible()
+})
+
+test('正餐盲盒：换一批切换推荐且不重复', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  await window.getByRole('button', { name: '今天吃什么' }).click()
+  await expect(window.getByRole('region', { name: '推荐卡' })).toBeVisible()
+  const firstName = await window.locator('.recommend-name').textContent()
+
+  await window.getByRole('button', { name: '换一批' }).click()
+  const card = window.getByRole('region', { name: '推荐卡' })
+  await expect(card).toBeVisible()
+  await expect(window.locator('.recommend-name')).not.toHaveText(firstName ?? '')
+})

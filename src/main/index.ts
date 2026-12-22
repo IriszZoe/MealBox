@@ -1,12 +1,13 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { initDatabase, type MealBoxDb } from '@infrastructure/db'
-import { createRepositories } from '@infrastructure/createRepositories'
-import type { Repositories } from '@application/repositories'
+import { createRepositories, systemClock } from '@infrastructure/createRepositories'
+import type { Clock, Repositories } from '@application/repositories'
 import { getSettings } from '@application/settings'
-import { APP_NAME, APP_SLOGAN } from '@shared/constants'
+import { recommendMeal } from '@application/recommendMeal'
+import { SCENES, APP_NAME, APP_SLOGAN } from '@shared/constants'
 import { IPC } from '@shared/ipc'
-import type { AppInfo } from '@shared/types'
+import type { AppInfo, RecommendMealInput } from '@shared/types'
 import { loadEnvFile } from './env'
 
 let db: MealBoxDb | null = null
@@ -26,7 +27,7 @@ function readSkin(): AppInfo['skin'] {
   return getSettings(repos.settings).skin
 }
 
-function registerIpcHandlers(): void {
+function registerIpcHandlers(clock: Clock): void {
   ipcMain.handle(IPC.APP_INFO, (): AppInfo => {
     return {
       name: APP_NAME,
@@ -35,6 +36,24 @@ function registerIpcHandlers(): void {
       dbPath: databasePath,
       skin: readSkin()
     }
+  })
+
+  // IPC handler 只做参数校验与转发（docs/layers.md 2.5），用例逻辑在 application
+  ipcMain.handle(IPC.MEAL_RECOMMEND, (_event, input: unknown) => {
+    if (!repos) throw new Error('应用尚未完成初始化')
+    const scene: RecommendMealInput['scene'] =
+      typeof input === 'object' && input !== null && 'scene' in input &&
+      SCENES.includes((input as { scene: unknown }).scene as never)
+        ? (input as { scene: RecommendMealInput['scene'] }).scene
+        : '随便'
+    const rawExcluded =
+      typeof input === 'object' && input !== null && 'excludedComboIds' in input
+        ? (input as { excludedComboIds: unknown }).excludedComboIds
+        : []
+    const excludedComboIds = Array.isArray(rawExcluded)
+      ? rawExcluded.filter((id): id is number => Number.isInteger(id))
+      : []
+    return recommendMeal({ repos, clock }, { scene, excludedComboIds })
   })
 }
 
@@ -76,7 +95,7 @@ app.whenReady().then(() => {
   db = result.db
   repos = createRepositories(db)
 
-  registerIpcHandlers()
+  registerIpcHandlers(systemClock)
   createWindow()
 
   app.on('activate', () => {

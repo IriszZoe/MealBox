@@ -72,3 +72,52 @@ export interface Settings {
   fixedSeed: string
   lastScene: Scene
 }
+
+/** 正餐推荐卡（IPC 输出，不含内部打分） */
+export interface MealRecommendationView {
+  comboId: number
+  name: string
+  reason: string[]
+  calories: number
+  stepsText: string | null
+}
+
+export interface RecommendMealResult {
+  recommendations: MealRecommendationView[]
+  /** 去重说明文案：7 天内没重复 / 最近 3 天没重复 / 本周已吃过，按库存重新推荐 */
+  dedupNote: string
+  repeatFallback: boolean
+  /** “换一批”把当前候选全部展示完 */
+  refreshExhausted: boolean
+  /** 本次随机种子（fixedSeed 或现场生成），随日志记录 */
+  seed: string
+}
+
+export interface MissingItemView {
+  itemId: number
+  itemName: string
+  missingQty: number
+}
+
+export interface ExpiredItemView {
+  itemId: number
+  itemName: string
+}
+
+export interface AlmostReadyView {
+  comboId: number
+  name: string
+  missing: MissingItemView[]
+  expired: ExpiredItemView[]
+}
+
+export interface RecommendMealResponse {
+  result: RecommendMealResult
+  almostReady: AlmostReadyView[]
+}
+
+export interface RecommendMealInput {
+  scene: Scene
+  /** “换一批”传入已展示的 combo_id 列表 */
+  excludedComboIds?: number[]
+}
