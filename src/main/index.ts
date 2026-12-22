@@ -1,12 +1,16 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { initDatabase, type MealBoxDb } from '@infrastructure/db'
-import { APP_NAME, APP_SLOGAN, SKINS, type SkinId } from '@shared/constants'
+import { createRepositories } from '@infrastructure/createRepositories'
+import type { Repositories } from '@application/repositories'
+import { getSettings } from '@application/settings'
+import { APP_NAME, APP_SLOGAN } from '@shared/constants'
 import { IPC } from '@shared/ipc'
 import type { AppInfo } from '@shared/types'
 import { loadEnvFile } from './env'
 
 let db: MealBoxDb | null = null
+let repos: Repositories | null = null
 let databasePath = ''
 
 function resolveDatabasePath(): string {
@@ -17,13 +21,9 @@ function resolveDatabasePath(): string {
   return join(app.getPath('userData'), 'mealbox.db')
 }
 
-function readSkin(): SkinId {
-  if (!db) return 'warm_sun'
-  const row = db.prepare("SELECT value FROM settings WHERE key = 'skin'").get() as
-    | { value: string | null }
-    | undefined
-  const found = SKINS.find((skin) => skin.id === row?.value)
-  return found ? found.id : 'warm_sun'
+function readSkin(): AppInfo['skin'] {
+  if (!repos) return 'warm_sun'
+  return getSettings(repos.settings).skin
 }
 
 function registerIpcHandlers(): void {
@@ -74,6 +74,7 @@ app.whenReady().then(() => {
   databasePath = resolveDatabasePath()
   const result = initDatabase({ dbPath: databasePath, databaseDir })
   db = result.db
+  repos = createRepositories(db)
 
   registerIpcHandlers()
   createWindow()

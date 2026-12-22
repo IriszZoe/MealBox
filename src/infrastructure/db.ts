@@ -4,6 +4,9 @@ import Database from 'better-sqlite3'
 
 export type MealBoxDb = Database.Database
 
+/** 预编译语句的宽松类型：绑定位参数任意个数 */
+export type SqlStatement = Database.Statement<unknown[], unknown>
+
 export interface InitDatabaseOptions {
   dbPath: string
   databaseDir: string
