@@ -2,6 +2,7 @@ import { ErrorCodes } from '@shared/errors'
 import type { ErrorCode } from '@shared/errors'
 import { isExpired } from './time'
 import type { DomainCombo, DomainItemInfo, DomainStockLine } from './types'
+import { roundQty } from './types'
 
 export type ConsumptionCheck = { ok: true } | { ok: false; code: ErrorCode }
 
@@ -55,9 +56,11 @@ export function computeLowStockSuggestions(
   const suggestions: LowStockSuggestion[] = []
   for (const line of lines) {
     if (line.quantity < line.minQuantity) {
+      // 先归一化浮点误差再向上取整，避免 1.1 - 0.1 = 1.0000000000000002 这类误差多算 1
+      const gap = roundQty(line.minQuantity - line.quantity)
       suggestions.push({
         itemId: line.itemId,
-        suggestedQty: Math.max(1, Math.ceil(line.minQuantity - line.quantity))
+        suggestedQty: Math.max(1, Math.ceil(gap))
       })
     }
   }

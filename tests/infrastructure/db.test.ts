@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { countItems, initDatabase } from '@infrastructure/db'
 
-const databaseDir = resolve(__dirname, '../../database')
+const databaseDir = resolve(import.meta.dirname, '../../database')
 const tempDirs: string[] = []
 
 function makeTempDbPath(): string {

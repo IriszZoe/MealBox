@@ -107,6 +107,13 @@ describe('低库存补货建议', () => {
     ])
   })
 
+  it('浮点误差先归一化再取整，不多算 1', () => {
+    // 1.1 - 0.1 = 1.0000000000000002，不归一化会 ceil 成 2
+    expect(computeLowStockSuggestions([{ itemId: 4, quantity: 0.1, minQuantity: 1.1 }])).toEqual([
+      { itemId: 4, suggestedQty: 1 }
+    ])
+  })
+
   it('库存达标不进补货', () => {
     expect(
       computeLowStockSuggestions([

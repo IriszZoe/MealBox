@@ -18,7 +18,6 @@ import type {
   MealLogLine,
   MissingItem
 } from './types'
-import { roundQty } from './types'
 
 /** 打分权重：临期 > 偏爱 > 场景；库存充足度归一化封顶 */
 export const SCORE_NEAR_EXPIRY = 30
@@ -66,6 +65,7 @@ export interface MealRecommendation {
   reason: string[]
   calories: number
   stepsText: string | null
+  /** 可推荐候选必然库存满足，恒为空数组；缺料信息见 getAlmostReadyCombos 的 missing */
   missingItems: MissingItem[]
   score: number
 }
@@ -93,14 +93,12 @@ export function recommendMealCombos(input: MealRecommendInput): MealRecommendRes
     .filter((entry) => entry.satisfiable)
 
   let dedupLevel: DedupLevel = 'week'
-  let candidates = satisfiable.filter(
-    (entry) => !collectDedupIds(input.recentMeals, input.now, DEDUP_WINDOW_HOURS.week).has(entry.combo.id)
-  )
+  const weekIds = collectDedupIds(input.recentMeals, input.now, DEDUP_WINDOW_HOURS.week)
+  let candidates = satisfiable.filter((entry) => !weekIds.has(entry.combo.id))
   if (candidates.length === 0) {
     dedupLevel = 'three_days'
-    candidates = satisfiable.filter(
-      (entry) => !collectDedupIds(input.recentMeals, input.now, DEDUP_WINDOW_HOURS.three_days).has(entry.combo.id)
-    )
+    const threeDayIds = collectDedupIds(input.recentMeals, input.now, DEDUP_WINDOW_HOURS.three_days)
+    candidates = satisfiable.filter((entry) => !threeDayIds.has(entry.combo.id))
   }
   if (candidates.length === 0) {
     dedupLevel = 'fallback'
@@ -174,11 +172,6 @@ export function getAlmostReadyCombos(input: ComboEvaluationInput): AlmostReadyEn
     })
   }
   return entries.sort((a, b) => a.missing.length - b.missing.length || a.comboId - b.comboId)
-}
-
-/** 缺料数量 = required_qty - quantity，保留两位小数 */
-export function computeMissingQty(requiredQty: number, quantity: number): number {
-  return roundQty(Math.max(0, requiredQty - quantity))
 }
 
 export interface SnackRecommendInput extends ComboEvaluationInput {

@@ -25,15 +25,7 @@ export function hashString(str: string): number {
   return 4294967296 * (2097151 & h2) + (h1 >>> 0)
 }
 
-/** 用 seed 打乱数组：按 hash(seed, 原下标) 排序，确定性且保元素 */
-export function seededShuffle<T>(items: readonly T[], seed: string, salt = ''): T[] {
-  return items
-    .map((item, index) => ({ item, key: hashString(`${salt}|${seed}|${index}`) }))
-    .sort((a, b) => a.key - b.key)
-    .map((entry) => entry.item)
-}
-
-/** 同分项的确定性 tiebreak 键 */
+/** 同分项的确定性 tiebreak 键（排序稳定性由「分数 + tiebreak」共同保证） */
 export function seededTiebreak(seed: string, key: string | number, salt = ''): number {
   return hashString(`${salt}|${seed}|${key}`)
 }

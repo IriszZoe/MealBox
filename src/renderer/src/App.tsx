@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { APP_NAME, APP_SLOGAN, SKINS, type SkinId } from '@shared/constants'
+import type { AppInfo } from '@shared/types'
 
 type PageId = 'meal' | 'fruit' | 'inventory' | 'shopping' | 'logs' | 'settings'
 
@@ -24,16 +25,21 @@ const PAGE_TITLES: Record<PageId, string> = {
 function App(): React.JSX.Element {
   const [page, setPage] = useState<PageId>('meal')
   const [skin, setSkin] = useState<SkinId>('warm_sun')
+  // 名称 / slogan 以 getAppInfo() 为唯一数据源；constants 仅作 IPC 失败时的兜底展示
+  const [info, setInfo] = useState<AppInfo | null>(null)
 
   useEffect(() => {
     let cancelled = false
     window.mealbox
       .getAppInfo()
-      .then((info) => {
-        if (!cancelled) setSkin(info.skin)
+      .then((data) => {
+        if (!cancelled) {
+          setInfo(data)
+          setSkin(data.skin)
+        }
       })
       .catch(() => {
-        // 保留默认皮肤
+        // 保留默认皮肤与兜底文案
       })
     return () => {
       cancelled = true
@@ -67,8 +73,8 @@ function App(): React.JSX.Element {
       <div className="main">
         <header className="topbar">
           <div className="topbar-title">
-            <h1>{APP_NAME}</h1>
-            <p>{APP_SLOGAN}</p>
+            <h1>{info?.name ?? APP_NAME}</h1>
+            <p>{info?.slogan ?? APP_SLOGAN}</p>
           </div>
           <div className="topbar-actions">
             <span className="skin-badge">皮肤：{skinName}</span>
