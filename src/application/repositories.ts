@@ -1,15 +1,27 @@
 import type { ComboType, OpType } from '@shared/constants'
 import type { InventoryItem, OperationLog, ShoppingItem } from '@shared/types'
-import type { DomainCombo, DomainStockLine } from '@domain/types'
+import type { DomainCombo, DomainItemInfo, DomainStockLine, MealLogLine } from '@domain/types'
 import type { PayloadShoppingChange } from '@domain/undoPayload'
 
 /**
- * 事务边界：写用例（confirmMeal / undoLast 等）在 application 层编排多个
+ * 注入时钟（docs/rules.md 1.1：所有“现在”由注入时钟提供）。
+ * main 进程注入真实时钟，测试注入固定时钟。
+ */
+export interface Clock {
+  now(): Date
+}
+
+/** 事务边界：写用例（confirmMeal / undoLast 等）在 application 层编排多个
  * repository 操作时，用 TransactionRunner 包裹；infrastructure 负责落到
  * better-sqlite3 的 db.transaction（支持嵌套 savepoint）。
  */
 export interface TransactionRunner {
   run<T>(work: () => T): T
+}
+
+export interface ItemRepository {
+  /** domain 推荐 / 抽取输入用物品信息（保留 caloriesPerUnit 的 null 语义） */
+  listItems(): DomainItemInfo[]
 }
 
 export interface InventoryRepository {
@@ -35,8 +47,11 @@ export interface LogRepository {
     payloadJson: string
     createdAt: string
   }): OperationLog
-  /** 指定 ISO 时刻之后 undone=0 的 meal 日志 combo_id（7 天去重排除集） */
-  listMealComboIdsSince(sinceIso: string): number[]
+  /**
+   * 全部 meal 日志（含 undone 标记）。7 天 / 3 天窗口与 undone 过滤完全由
+   * domain 的 collectDedupIds 负责，repository 不做一半留一半。
+   */
+  listMealLogs(): MealLogLine[]
   /** 最近一条未撤销日志（撤销最近一次的入口） */
   getLatestActive(): OperationLog | null
   markUndone(logId: number): void
@@ -45,6 +60,8 @@ export interface LogRepository {
 export interface ShoppingListRepository {
   /**
    * 同 item 已有 pending 更新建议数量，不重复插入（需求 4.4）。
+   * 合并策略见 docs/decisions.md 1.12：数量取 max，reason 保留原值，
+   * 避免跨来源（缺料 / 低库存）互相覆盖造成建议补货量失真。
    * 返回撤销恢复所需旧状态；existed=false 表示本次新增（撤销时应删除该行）。
    */
   upsertPending(
@@ -52,6 +69,10 @@ export interface ShoppingListRepository {
     suggestedQty: number,
     reason: 'low_stock' | 'missing_for_recipe'
   ): PayloadShoppingChange
+  /** 撤销：把本次更新过的 pending 行恢复到旧建议数量 */
+  restorePending(id: number, suggestedQty: number): void
+  /** 撤销：删除本次新增的行 */
+  remove(id: number): void
   listByStatus(status: 'pending' | 'done'): ShoppingItem[]
   markDone(id: number): void
 }
@@ -69,6 +90,7 @@ export interface FavoriteRepository {
 
 export interface Repositories {
   transaction: TransactionRunner
+  items: ItemRepository
   inventory: InventoryRepository
   combos: ComboRepository
   logs: LogRepository

@@ -4,23 +4,37 @@ import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { initDatabase } from '@infrastructure/db'
 import { createRepositories } from '@infrastructure/createRepositories'
-import type { Repositories } from '@application/repositories'
+import type { Clock, Repositories } from '@application/repositories'
 import { addDays, toLocalDateStr } from '@domain/time'
 
 const databaseDir = resolve(import.meta.dirname, '../../database')
 const tempDirs: string[] = []
 
-function makeRepos(): Repositories {
+/** 固定时钟：2026-06-10T12:00:00Z */
+const FIXED_CLOCK: Clock = { now: () => new Date('2026-06-10T12:00:00.000Z') }
+
+function makeRepos(clock?: Clock): Repositories {
   const dir = mkdtempSync(join(tmpdir(), 'mealbox-repos-'))
   tempDirs.push(dir)
   const { db } = initDatabase({ dbPath: join(dir, 'test.db'), databaseDir })
-  return createRepositories(db)
+  return createRepositories(db, clock)
 }
 
 afterEach(() => {
   for (const dir of tempDirs.splice(0)) {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+describe('items repository', () => {
+  it('listItems 返回 domain 输入用物品信息，保留卡路里字段', () => {
+    const repos = makeRepos()
+    const items = repos.items.listItems()
+    expect(items).toHaveLength(34)
+    const egg = items.find((item) => item.id === 2)
+    expect(egg).toMatchObject({ name: '鸡蛋', category: 'ingredient', caloriesPerUnit: 70, icon: '🥚' })
+    expect(repos.items.listItems().every((item) => typeof item.name === 'string')).toBe(true)
+  })
 })
 
 describe('settings repository', () => {
@@ -54,6 +68,21 @@ describe('inventory repository', () => {
     const after = repos.inventory.getStock(2)
     expect(after?.quantity).toBe(3)
     expect(after?.minQuantity).toBe(before?.minQuantity)
+  })
+
+  it('时间戳来自注入时钟，不受 SQL now 影响', () => {
+    const repos = makeRepos(FIXED_CLOCK)
+    repos.inventory.applyQuantities([{ itemId: 2, quantity: 3 }])
+    const inventoryRow = repos.inventory.listInventory().find((row) => row.id === 2)
+    expect(inventoryRow?.updatedAt).toBe('2026-06-10T12:00:00.000Z')
+
+    const entry = repos.shopping.upsertPending(5, 1, 'low_stock')
+    const pending = repos.shopping.listByStatus('pending').find((row) => row.id === entry.id)
+    expect(pending?.createdAt).toBe('2026-06-10T12:00:00.000Z')
+    expect(pending?.updatedAt).toBe('2026-06-10T12:00:00.000Z')
+
+    repos.favorites.toggleFavorite(7)
+    expect(repos.inventory.listInventory().find((row) => row.id === 7)?.favorite).toBe(true)
   })
 
   it('listInventory 组装 item + inventory + favorite', () => {
@@ -114,6 +143,33 @@ describe('shopping list repository', () => {
     expect(repos.shopping.listByStatus('pending')[0]).toMatchObject({ itemId: 5, suggestedQty: 2, reason: 'low_stock' })
   })
 
+  it('跨来源合并取 max 且 reason 保留原值（决策 1.12）', () => {
+    const repos = makeRepos()
+    // 先缺料建议 5，再低库存建议 1 → 数量保持 5，来源仍是缺料
+    repos.shopping.upsertPending(10, 5, 'missing_for_recipe')
+    repos.shopping.upsertPending(10, 1, 'low_stock')
+    let row = repos.shopping.listByStatus('pending')[0]
+    expect(row).toMatchObject({ itemId: 10, suggestedQty: 5, reason: 'missing_for_recipe' })
+
+    // 反向：先低库存 3，再缺料 5 → 数量 5，来源仍是低库存
+    repos.shopping.upsertPending(19, 3, 'low_stock')
+    repos.shopping.upsertPending(19, 5, 'missing_for_recipe')
+    row = repos.shopping.listByStatus('pending').find((item) => item.itemId === 19)!
+    expect(row).toMatchObject({ itemId: 19, suggestedQty: 5, reason: 'low_stock' })
+  })
+
+  it('restorePending / remove 支撑撤销恢复', () => {
+    const repos = makeRepos()
+    const updated = repos.shopping.upsertPending(5, 2, 'low_stock') // 第二次 upsert，oldSuggestedQty=1
+    repos.shopping.restorePending(updated.id, updated.oldSuggestedQty ?? 1)
+    expect(repos.shopping.listByStatus('pending')[0].suggestedQty).toBe(1)
+
+    const inserted = repos.shopping.upsertPending(19, 2, 'low_stock')
+    expect(inserted.existed).toBe(false)
+    repos.shopping.remove(inserted.id)
+    expect(repos.shopping.listByStatus('pending').some((item) => item.itemId === 19)).toBe(false)
+  })
+
   it('markDone 移入已完成，不物理删除', () => {
     const repos = makeRepos()
     const entry = repos.shopping.upsertPending(27, 1, 'low_stock')
@@ -154,16 +210,19 @@ describe('log repository', () => {
     expect(repos.logs.getLatestActive()?.id).toBe(second.id)
   })
 
-  it('listMealComboIdsSince 只取窗口内 undone=0 的 meal 日志', () => {
+  it('listMealLogs 返回全部 meal 日志（含 undone），去重过滤交给 domain', () => {
     const repos = makeRepos()
     repos.logs.add({ opType: 'meal', comboId: 1, itemId: null, payloadJson: '{}', createdAt: '2026-06-10T12:00:00.000Z' })
     repos.logs.add({ opType: 'meal', comboId: 2, itemId: null, payloadJson: '{}', createdAt: '2026-05-01T12:00:00.000Z' })
     repos.logs.add({ opType: 'snack', comboId: 3, itemId: null, payloadJson: '{}', createdAt: '2026-06-10T12:00:00.000Z' })
-    const undoneLog = repos.logs.add({ opType: 'meal', comboId: 4, itemId: null, payloadJson: '{}', createdAt: '2026-06-10T12:00:00.000Z' })
-    repos.logs.markUndone(undoneLog.id)
+    repos.logs.add({ opType: 'meal', comboId: 4, itemId: null, payloadJson: '{}', createdAt: '2026-06-10T12:00:00.000Z' })
+    repos.logs.markUndone(4)
 
-    expect(repos.logs.listMealComboIdsSince('2026-06-01T00:00:00.000Z')).toEqual([1])
-    expect(repos.logs.listMealComboIdsSince('2026-04-01T00:00:00.000Z').sort((a, b) => a - b)).toEqual([1, 2])
+    const logs = repos.logs.listMealLogs()
+    expect(logs).toHaveLength(3)
+    expect(logs.map((log) => log.comboId).sort((a, b) => a - b)).toEqual([1, 2, 4])
+    expect(logs.find((log) => log.comboId === 4)?.undone).toBe(true)
+    expect(logs.find((log) => log.comboId === 1)?.createdAt).toBe('2026-06-10T12:00:00.000Z')
   })
 
   it('markUndone 后 getLatestActive 回退到上一条', () => {
@@ -258,5 +317,21 @@ describe('演示数据校验', () => {
         expect(line.requiredQty).toBeGreaterThan(0)
       }
     }
+  })
+
+  it('schema CHECK 约束拒绝负库存与非正数量', () => {
+    // 与底层 db 关联：通过 initDatabase 重建一个库验证约束
+    const dir = mkdtempSync(join(tmpdir(), 'mealbox-check-'))
+    tempDirs.push(dir)
+    const { db } = initDatabase({ dbPath: join(dir, 'check.db'), databaseDir })
+    expect(() =>
+      db.prepare('UPDATE inventory SET quantity = ? WHERE item_id = 2').run(-1)
+    ).toThrowError()
+    expect(() =>
+      db.prepare('INSERT INTO shopping_list (item_id, suggested_qty, status, reason, created_at, updated_at) VALUES (2, 0, ?, ?, ?, ?)').run('pending', 'low_stock', '2026-06-10T00:00:00Z', '2026-06-10T00:00:00Z')
+    ).toThrowError()
+    expect(() =>
+      db.prepare('INSERT INTO combo_items (combo_id, item_id, required_qty) VALUES (1, 6, 0)').run()
+    ).toThrowError()
   })
 })

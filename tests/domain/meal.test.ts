@@ -72,6 +72,24 @@ describe('正餐推荐：候选过滤与输出', () => {
     expect(tomatoEgg?.stepsText).toContain('炒蛋')
   })
 
+  it('库存完全无可做菜谱时返回空推荐且不误报 repeatFallback', () => {
+    const inventory = defaultInventory.map((line) => ({ ...line, quantity: 0 }))
+    const result = recommend({ inventory })
+    expect(result.recommendations).toEqual([])
+    expect(result.repeatFallback).toBe(false)
+    expect(result.dedupLevel).toBe('week')
+
+    // 全部过期同样不进入降级链
+    const expired = defaultInventory.map((line) => ({ ...line, expireDate: '2026-06-09' }))
+    const expiredResult = recommend({ inventory: expired })
+    expect(expiredResult.recommendations).toEqual([])
+    expect(expiredResult.repeatFallback).toBe(false)
+
+    // 缺料列表仍然给出“差一点能做”的引导
+    const almost = getAlmostReadyCombos({ combos, items, inventory, favorites: [], now: NOW })
+    expect(almost).toHaveLength(3)
+  })
+
   it('缺料菜谱不进可做候选，进缺料列表', () => {
     const inventory = defaultInventory.map((line) =>
       line.itemId === 3 ? { ...line, quantity: 0 } : line.itemId === 6 ? { ...line, quantity: 0.5 } : line

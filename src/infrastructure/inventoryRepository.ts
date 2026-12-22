@@ -1,4 +1,4 @@
-import type { InventoryRepository } from '@application/repositories'
+import type { Clock, InventoryRepository } from '@application/repositories'
 import type { InventoryItem } from '@shared/types'
 import type { DomainStockLine } from '@domain/types'
 import type { MealBoxDb, SqlStatement } from './db'
@@ -37,7 +37,10 @@ export class InventorySqliteRepository implements InventoryRepository {
   private readonly updateQuantity: SqlStatement
   private readonly selectJoined: SqlStatement
 
-  constructor(db: MealBoxDb) {
+  constructor(
+    db: MealBoxDb,
+    private readonly clock: Clock
+  ) {
     this.selectAll = db.prepare(
       'SELECT item_id, quantity, expire_date, min_quantity FROM inventory ORDER BY item_id'
     )
@@ -45,7 +48,7 @@ export class InventorySqliteRepository implements InventoryRepository {
       'SELECT item_id, quantity, expire_date, min_quantity FROM inventory WHERE item_id = ?'
     )
     this.updateQuantity = db.prepare(
-      `UPDATE inventory SET quantity = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE item_id = ?`
+      'UPDATE inventory SET quantity = ?, updated_at = ? WHERE item_id = ?'
     )
     this.selectJoined = db.prepare(
       `SELECT items.id AS item_id, items.name, items.category, items.unit, items.icon,
@@ -67,8 +70,9 @@ export class InventorySqliteRepository implements InventoryRepository {
   }
 
   applyQuantities(changes: Array<{ itemId: number; quantity: number }>): void {
+    const updatedAt = this.clock.now().toISOString()
     for (const change of changes) {
-      this.updateQuantity.run(change.quantity, change.itemId)
+      this.updateQuantity.run(change.quantity, updatedAt, change.itemId)
     }
   }
 

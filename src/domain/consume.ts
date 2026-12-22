@@ -29,7 +29,7 @@ export function checkComboConsumable(
   return { ok: true }
 }
 
-/** 水果消耗校验：category='fruit' → 未过期 → 库存 > 0（当天到期允许消耗） */
+/** 水果消耗校验：category='fruit' → 未过期 → 库存 >= 1（按个扣 1，决策 1.13；当天到期允许消耗） */
 export function checkFruitConsumable(
   item: DomainItemInfo,
   stock: DomainStockLine | null,
@@ -37,7 +37,7 @@ export function checkFruitConsumable(
 ): ConsumptionCheck {
   if (item.category !== 'fruit') return { ok: false, code: ErrorCodes.INVALID_CATEGORY }
   if (isExpired(stock?.expireDate ?? null, now)) return { ok: false, code: ErrorCodes.EXPIRED_ITEM }
-  if (!stock || stock.quantity <= 0) return { ok: false, code: ErrorCodes.INSUFFICIENT_STOCK }
+  if (!stock || stock.quantity < 1) return { ok: false, code: ErrorCodes.INSUFFICIENT_STOCK }
   return { ok: true }
 }
 

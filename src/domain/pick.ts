@@ -42,7 +42,8 @@ export function pickFruits(input: PickFruitInput): PickFruitResult {
   for (const item of input.items) {
     if (item.category !== 'fruit') continue
     const stock = stockByItem.get(item.id)
-    if (!stock || stock.quantity <= 0) continue
+    // 水果按个消耗、每次扣 1，库存不足 1 不进候选（决策 1.13）
+    if (!stock || stock.quantity < 1) continue
     if (isExpired(stock.expireDate, input.now)) continue
 
     const reason: string[] = []

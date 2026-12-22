@@ -1,6 +1,7 @@
 import type { LogRepository } from '@application/repositories'
 import type { OpType } from '@shared/constants'
 import type { OperationLog } from '@shared/types'
+import type { MealLogLine } from '@domain/types'
 import type { MealBoxDb, SqlStatement } from './db'
 
 interface LogRow {
@@ -13,8 +14,10 @@ interface LogRow {
   undone: number
 }
 
-interface ComboIdRow {
+interface MealLogRow {
   combo_id: number
+  created_at: string
+  undone: number
 }
 
 function toOperationLog(row: LogRow): OperationLog {
@@ -32,7 +35,7 @@ function toOperationLog(row: LogRow): OperationLog {
 
 export class LogSqliteRepository implements LogRepository {
   private readonly insert: SqlStatement
-  private readonly selectMealIds: SqlStatement
+  private readonly selectMeals: SqlStatement
   private readonly selectLatest: SqlStatement
   private readonly updateUndone: SqlStatement
 
@@ -41,9 +44,9 @@ export class LogSqliteRepository implements LogRepository {
       `INSERT INTO operation_logs (op_type, combo_id, item_id, payload_json, created_at, undone)
        VALUES (?, ?, ?, ?, ?, 0)`
     )
-    this.selectMealIds = db.prepare(
-      `SELECT DISTINCT combo_id FROM operation_logs
-       WHERE op_type = 'meal' AND undone = 0 AND combo_id IS NOT NULL AND created_at >= ?`
+    this.selectMeals = db.prepare(
+      `SELECT combo_id, created_at, undone FROM operation_logs
+       WHERE op_type = 'meal' AND combo_id IS NOT NULL ORDER BY id`
     )
     this.selectLatest = db.prepare(
       'SELECT * FROM operation_logs WHERE undone = 0 ORDER BY id DESC LIMIT 1'
@@ -71,8 +74,12 @@ export class LogSqliteRepository implements LogRepository {
     }
   }
 
-  listMealComboIdsSince(sinceIso: string): number[] {
-    return (this.selectMealIds.all(sinceIso) as ComboIdRow[]).map((row) => row.combo_id)
+  listMealLogs(): MealLogLine[] {
+    return (this.selectMeals.all() as MealLogRow[]).map((row) => ({
+      comboId: row.combo_id,
+      createdAt: row.created_at,
+      undone: row.undone === 1
+    }))
   }
 
   getLatestActive(): OperationLog | null {

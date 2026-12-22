@@ -72,8 +72,13 @@ describe('水果消耗校验', () => {
     })
   })
 
-  it('库存为 0 或无库存记录 → INSUFFICIENT_STOCK', () => {
+  it('库存为 0、不足 1 或无库存记录 → INSUFFICIENT_STOCK', () => {
     expect(checkFruitConsumable(apple, makeStock(11, 0, 5), NOW)).toEqual({
+      ok: false,
+      code: ErrorCodes.INSUFFICIENT_STOCK
+    })
+    // 0 < quantity < 1：按个扣 1 会扣成负库存，同样拒绝（决策 1.13）
+    expect(checkFruitConsumable(apple, makeStock(11, 0.5, 5), NOW)).toEqual({
       ok: false,
       code: ErrorCodes.INSUFFICIENT_STOCK
     })

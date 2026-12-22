@@ -59,4 +59,27 @@ describe('数据库初始化', () => {
       second.db.close()
     }
   })
+
+  it('用户清空物品的旧库不会被误判为空库而重置（决策 1.14）', () => {
+    const dbPath = makeTempDbPath()
+    const first = initDatabase({ dbPath, databaseDir })
+    first.db.exec(`
+      DELETE FROM operation_logs;
+      DELETE FROM shopping_list;
+      DELETE FROM favorite_items;
+      DELETE FROM combo_items;
+      DELETE FROM combos;
+      DELETE FROM inventory;
+      DELETE FROM items;
+    `)
+    first.db.close()
+
+    const second = initDatabase({ dbPath, databaseDir })
+    try {
+      expect(second.seeded).toBe(false)
+      expect(countItems(second.db)).toBe(0)
+    } finally {
+      second.db.close()
+    }
+  })
 })

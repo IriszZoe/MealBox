@@ -1,4 +1,4 @@
-import type { ShoppingListRepository } from '@application/repositories'
+import type { Clock, ShoppingListRepository } from '@application/repositories'
 import type { ShoppingItem } from '@shared/types'
 import type { PayloadShoppingChange } from '@domain/undoPayload'
 import type { MealBoxDb, SqlStatement } from './db'
@@ -42,17 +42,21 @@ export class ShoppingSqliteRepository implements ShoppingListRepository {
   private readonly updateQty: SqlStatement
   private readonly selectByStatus: SqlStatement
   private readonly updateStatus: SqlStatement
+  private readonly deleteRow: SqlStatement
 
-  constructor(db: MealBoxDb) {
+  constructor(
+    db: MealBoxDb,
+    private readonly clock: Clock
+  ) {
     this.selectPending = db.prepare(
       "SELECT * FROM shopping_list WHERE item_id = ? AND status = 'pending' ORDER BY id LIMIT 1"
     )
     this.insert = db.prepare(
       `INSERT INTO shopping_list (item_id, suggested_qty, status, reason, created_at, updated_at)
-       VALUES (?, ?, 'pending', ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`
+       VALUES (?, ?, 'pending', ?, ?, ?)`
     )
     this.updateQty = db.prepare(
-      `UPDATE shopping_list SET suggested_qty = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`
+      'UPDATE shopping_list SET suggested_qty = ?, updated_at = ? WHERE id = ?'
     )
     this.selectByStatus = db.prepare(
       `SELECT shopping_list.*, items.name AS item_name, items.icon, items.unit
@@ -61,18 +65,30 @@ export class ShoppingSqliteRepository implements ShoppingListRepository {
        ORDER BY shopping_list.id`
     )
     this.updateStatus = db.prepare(
-      `UPDATE shopping_list SET status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE id = ?`
+      'UPDATE shopping_list SET status = ?, updated_at = ? WHERE id = ?'
     )
+    this.deleteRow = db.prepare('DELETE FROM shopping_list WHERE id = ?')
   }
 
   upsertPending(itemId: number, suggestedQty: number, reason: ShoppingReason): PayloadShoppingChange {
+    const now = this.clock.now().toISOString()
     const existing = this.selectPending.get(itemId) as ShoppingRow | undefined
     if (existing) {
-      this.updateQty.run(suggestedQty, existing.id)
+      // 合并策略（docs/decisions.md 1.12）：数量取 max，reason 保留原值
+      const mergedQty = Math.max(existing.suggested_qty, suggestedQty)
+      this.updateQty.run(mergedQty, now, existing.id)
       return { id: existing.id, existed: true, oldStatus: existing.status, oldSuggestedQty: existing.suggested_qty }
     }
-    const result = this.insert.run(itemId, suggestedQty, reason)
+    const result = this.insert.run(itemId, suggestedQty, reason, now, now)
     return { id: Number(result.lastInsertRowid), existed: false, oldStatus: null, oldSuggestedQty: null }
+  }
+
+  restorePending(id: number, suggestedQty: number): void {
+    this.updateQty.run(suggestedQty, this.clock.now().toISOString(), id)
+  }
+
+  remove(id: number): void {
+    this.deleteRow.run(id)
   }
 
   listByStatus(status: 'pending' | 'done'): ShoppingItem[] {
@@ -80,6 +96,6 @@ export class ShoppingSqliteRepository implements ShoppingListRepository {
   }
 
   markDone(id: number): void {
-    this.updateStatus.run('done', id)
+    this.updateStatus.run('done', this.clock.now().toISOString(), id)
   }
 }

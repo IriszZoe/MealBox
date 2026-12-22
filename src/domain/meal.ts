@@ -92,6 +92,12 @@ export function recommendMealCombos(input: MealRecommendInput): MealRecommendRes
     .map((combo) => evaluateCombo(combo, ctx))
     .filter((entry) => entry.satisfiable)
 
+  // 库存本身无可做菜谱时不进入去重降级链（决策 1.4）：repeatFallback 的语义
+  // 是“本周已吃过”，空库存应提示看“差一点能做”列表，不能误报成重复。
+  if (satisfiable.length === 0) {
+    return { dedupLevel: 'week', repeatFallback: false, refreshExhausted: false, recommendations: [] }
+  }
+
   let dedupLevel: DedupLevel = 'week'
   const weekIds = collectDedupIds(input.recentMeals, input.now, DEDUP_WINDOW_HOURS.week)
   let candidates = satisfiable.filter((entry) => !weekIds.has(entry.combo.id))

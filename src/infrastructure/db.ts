@@ -53,9 +53,13 @@ export function initDatabase(options: InitDatabaseOptions): InitDatabaseResult {
     throw new Error(`找不到建表脚本：${schemaPath}`)
   }
   const db = openDatabase(options.dbPath)
+  // user_version 在 applySchema 前读取（schema.sql 会把它置 1）：
+  // 只有 user_version=0 的全新库且物品为空才导入演示数据；用户清空物品的旧库
+  // 因 user_version 已置位不会被误判（见 docs/decisions.md 1.14）
+  const userVersion = Number(db.pragma('user_version', { simple: true }))
   applySchema(db, schemaPath)
   let seeded = false
-  if (countItems(db) === 0 && existsSync(seedPath)) {
+  if (userVersion === 0 && countItems(db) === 0 && existsSync(seedPath)) {
     seedDatabase(db, seedPath)
     seeded = true
   }

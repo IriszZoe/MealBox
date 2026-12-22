@@ -14,9 +14,9 @@ CREATE TABLE IF NOT EXISTS items (
 CREATE TABLE IF NOT EXISTS inventory (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   item_id INTEGER NOT NULL UNIQUE REFERENCES items(id) ON DELETE CASCADE,
-  quantity REAL NOT NULL DEFAULT 0,
+  quantity REAL NOT NULL DEFAULT 0 CHECK (quantity >= 0),
   expire_date TEXT,
-  min_quantity REAL NOT NULL DEFAULT 0,
+  min_quantity REAL NOT NULL DEFAULT 0 CHECK (min_quantity >= 0),
   updated_at TEXT NOT NULL
 );
 
@@ -33,14 +33,14 @@ CREATE TABLE IF NOT EXISTS combos (
 CREATE TABLE IF NOT EXISTS combo_items (
   combo_id INTEGER NOT NULL REFERENCES combos(id) ON DELETE CASCADE,
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  required_qty REAL NOT NULL,
+  required_qty REAL NOT NULL CHECK (required_qty > 0),
   PRIMARY KEY (combo_id, item_id)
 );
 
 CREATE TABLE IF NOT EXISTS shopping_list (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  suggested_qty REAL NOT NULL,
+  suggested_qty REAL NOT NULL CHECK (suggested_qty > 0),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
   reason TEXT NOT NULL CHECK (reason IN ('missing_for_recipe', 'low_stock')),
   created_at TEXT NOT NULL,
@@ -72,3 +72,6 @@ CREATE INDEX IF NOT EXISTS idx_inventory_expire ON inventory(expire_date);
 CREATE INDEX IF NOT EXISTS idx_combos_type ON combos(type);
 CREATE INDEX IF NOT EXISTS idx_operation_logs_created ON operation_logs(created_at);
 CREATE INDEX IF NOT EXISTS idx_shopping_list_status ON shopping_list(status);
+
+-- 版本标记：区分“全新数据库”与“被用户清空的库”，防止空物品库被误判为新库而重置数据
+PRAGMA user_version = 1;

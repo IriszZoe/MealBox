@@ -64,7 +64,11 @@ describe('水果盲盒', () => {
   ]
 
   it('过期与缺货水果不被抽取，临期与偏爱加分进入理由', () => {
-    const result = pickFruits({ items, inventory, favorites: [12], now: NOW, seed: 's' })
+    const inventoryWithHalf = [
+      ...inventory,
+      makeStock(14, 0.5, 2) // 草莓补回 0.5，仍不足最小消耗单位 1（决策 1.13）
+    ]
+    const result = pickFruits({ items, inventory: inventoryWithHalf, favorites: [12], now: NOW, seed: 's' })
     expect(result.picks.map((p) => p.itemId).sort((a, b) => a - b)).toEqual([11, 12])
     expect(result.exhausted).toBe(false)
 
