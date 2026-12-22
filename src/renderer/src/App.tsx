@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { APP_NAME, APP_SLOGAN, SKINS, type SkinId } from '@shared/constants'
 import type { AppInfo } from '@shared/types'
 import { MealPage } from './pages/MealPage'
@@ -28,6 +28,28 @@ function App(): React.JSX.Element {
   const [skin, setSkin] = useState<SkinId>('warm_sun')
   // 名称 / slogan 以 getAppInfo() 为唯一数据源；constants 仅作 IPC 失败时的兜底展示
   const [info, setInfo] = useState<AppInfo | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const [undoing, setUndoing] = useState(false)
+  const toastTimer = useRef<number | null>(null)
+
+  const showToast = useCallback((message: string) => {
+    setToast(message)
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600)
+  }, [])
+
+  const undoLast = useCallback(async () => {
+    if (undoing) return
+    setUndoing(true)
+    try {
+      const res = await window.mealbox.undoLast()
+      showToast(res.ok ? '已撤销最近一次操作，库存已恢复' : res.message)
+    } catch {
+      showToast('撤销失败，请稍后再试')
+    } finally {
+      setUndoing(false)
+    }
+  }, [showToast, undoing])
 
   useEffect(() => {
     let cancelled = false
@@ -79,15 +101,27 @@ function App(): React.JSX.Element {
           </div>
           <div className="topbar-actions">
             <span className="skin-badge">皮肤：{skinName}</span>
-            <button type="button" className="undo-button" disabled title="没有可撤销的操作">
-              撤销最近一次
+            <button
+              type="button"
+              className="undo-button"
+              disabled={undoing}
+              title="撤销最近一次消耗 / 损耗"
+              onClick={() => void undoLast()}
+            >
+              {undoing ? '撤销中…' : '撤销最近一次'}
             </button>
           </div>
         </header>
 
+        {toast !== null && (
+          <div className="toast" role="status">
+            {toast}
+          </div>
+        )}
+
         <main className="content">
           {page === 'meal' ? (
-            <MealPage />
+            <MealPage showToast={showToast} />
           ) : (
             <section className="page-card">
               <h2>{PAGE_TITLES[page]}</h2>

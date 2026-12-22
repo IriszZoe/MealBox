@@ -1,17 +1,25 @@
 import { useCallback, useState } from 'react'
 import { SCENES, type Scene } from '@shared/constants'
-import type { RecommendMealInput, RecommendMealResponse } from '@shared/types'
+import type {
+  RecommendMealInput,
+  RecommendMealResponse,
+  RecommendSnackResponse
+} from '@shared/types'
 
 function formatQty(qty: number): string {
   return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
 }
 
-export function MealPage(): React.JSX.Element {
+export function MealPage({ showToast }: { showToast: (message: string) => void }): React.JSX.Element {
   const [scene, setScene] = useState<Scene>('随便')
   const [loading, setLoading] = useState(false)
   const [shownIds, setShownIds] = useState<number[]>([])
   const [response, setResponse] = useState<RecommendMealResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** 餐后彩蛋状态：hidden 未出现 / ask 询问 / shown 展示零食推荐 */
+  const [eggStage, setEggStage] = useState<'hidden' | 'ask' | 'shown'>('hidden')
+  const [snack, setSnack] = useState<RecommendSnackResponse | null>(null)
+  const [snackShownIds, setSnackShownIds] = useState<number[]>([])
 
   const fetchRecommend = useCallback(async (input: RecommendMealInput, shown: number[]) => {
     setLoading(true)
@@ -51,6 +59,65 @@ export function MealPage(): React.JSX.Element {
   const result = response?.result
   const current = result?.recommendations[0] ?? null
   const almostReady = response?.almostReady ?? []
+
+  const confirm = useCallback(async () => {
+    if (!current || !result) return
+    const res = await window.mealbox.confirmMeal({
+      comboId: current.comboId,
+      seed: result.seed,
+      scene
+    })
+    if (!res.ok) {
+      showToast(res.message)
+      return
+    }
+    showToast('已扣库存')
+    setEggStage('ask')
+    setSnack(null)
+    setSnackShownIds([])
+    // 库存已变化，保留换一批排除集刷新推荐
+    void fetchRecommend({ scene, excludedComboIds: shownIds }, shownIds)
+  }, [current, fetchRecommend, result, scene, showToast, shownIds])
+
+  const openEgg = useCallback(async () => {
+    setEggStage('shown')
+    try {
+      const data = await window.mealbox.recommendSnack({})
+      setSnack(data)
+      setSnackShownIds(data.recommendations.map((rec) => rec.comboId))
+    } catch {
+      showToast('彩蛋抽取失败，请稍后再试')
+      setEggStage('hidden')
+    }
+  }, [showToast])
+
+  const refreshSnack = useCallback(async () => {
+    try {
+      const data = await window.mealbox.recommendSnack({ excludedComboIds: snackShownIds })
+      setSnack(data)
+      setSnackShownIds([...snackShownIds, ...data.recommendations.map((rec) => rec.comboId)])
+    } catch {
+      showToast('彩蛋抽取失败，请稍后再试')
+    }
+  }, [showToast, snackShownIds])
+
+  const closeEgg = useCallback(() => {
+    setEggStage('hidden')
+    setSnack(null)
+    setSnackShownIds([])
+  }, [])
+
+  const confirmSnackItem = useCallback(async () => {
+    const snackRec = snack?.recommendations[0]
+    if (!snackRec) return
+    const res = await window.mealbox.confirmSnack({ comboId: snackRec.comboId, seed: snack.seed })
+    if (!res.ok) {
+      showToast(res.message)
+      return
+    }
+    showToast('已扣库存，享受你的彩蛋吧')
+    closeEgg()
+  }, [closeEgg, showToast, snack])
 
   return (
     <div className="meal-page">
@@ -112,10 +179,63 @@ export function MealPage(): React.JSX.Element {
             <button type="button" onClick={refresh} disabled={loading}>
               换一批
             </button>
-            <button type="button" className="primary-button" disabled title="确认做菜将在下一课时实现">
+            <button type="button" className="primary-button" disabled={loading} onClick={() => void confirm()}>
               确认做菜
             </button>
           </div>
+        </section>
+      )}
+
+      {eggStage === 'ask' && (
+        <section className="egg-card" aria-label="餐后彩蛋">
+          <span>要不要来个餐后彩蛋？</span>
+          <div className="egg-actions">
+            <button type="button" className="primary-button" onClick={() => void openEgg()}>
+              来一个
+            </button>
+            <button type="button" onClick={closeEgg}>
+              不用了
+            </button>
+          </div>
+        </section>
+      )}
+
+      {eggStage === 'shown' && (
+        <section className="egg-card" aria-label="彩蛋推荐">
+          <h3>餐后彩蛋</h3>
+          {snack === null ? (
+            <p className="placeholder">抽取中…</p>
+          ) : snack.recommendations.length === 0 ? (
+            <p className="placeholder">
+              {snack.refreshExhausted ? '彩蛋都换完啦。' : '当前零食 / 水果库存还没有能凑成的彩蛋组合。'}
+            </p>
+          ) : (
+            <>
+              {(() => {
+                const snackRec = snack.recommendations[0]
+                return (
+                  <div className="recommend-head">
+                    <h3 className="recommend-name">{snackRec.name}</h3>
+                    <span className="calorie-badge">约 {snackRec.calories} kcal</span>
+                  </div>
+                )
+              })()}
+              <div className="reason-chips">
+                {snack.recommendations[0].reason.map((reason) => (
+                  <span key={reason} className="reason-chip">
+                    {reason}
+                  </span>
+                ))}
+              </div>
+              <div className="egg-actions">
+                <button type="button" className="primary-button" onClick={() => void confirmSnackItem()}>
+                  确认吃掉
+                </button>
+                <button type="button" onClick={() => void refreshSnack()}>换一批</button>
+                <button type="button" onClick={closeEgg}>关闭</button>
+              </div>
+            </>
+          )}
         </section>
       )}
 

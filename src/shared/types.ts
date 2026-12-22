@@ -121,3 +121,52 @@ export interface RecommendMealInput {
   /** “换一批”传入已展示的 combo_id 列表 */
   excludedComboIds?: number[]
 }
+
+/** IPC 写操作统一信封：业务错误返回错误码 + 友好文案，UI 不接触原始异常 */
+export type IpcResult<T> = { ok: true; data: T } | { ok: false; code: string; message: string }
+
+export interface ConfirmConsumeInput {
+  comboId: number
+  /** 推荐时返回并记录进日志 payload 的随机种子 */
+  seed?: string | null
+  /** 正餐确认时写回 settings.last_scene */
+  scene?: Scene | null
+}
+
+export interface ConsumedItemView {
+  itemId: number
+  name: string
+  beforeQty: number
+  afterQty: number
+  unit: string | null
+}
+
+export interface LowStockView {
+  itemId: number
+  itemName: string
+  suggestedQty: number
+}
+
+export interface ConfirmConsumeResult {
+  comboId: number
+  name: string
+  consumed: ConsumedItemView[]
+  lowStock: LowStockView[]
+  seed: string | null
+  scene: string | null
+}
+
+export interface UndoResult {
+  logId: number
+  opType: OpType
+}
+
+export interface RecommendSnackInput {
+  excludedComboIds?: number[]
+}
+
+export interface RecommendSnackResponse {
+  recommendations: MealRecommendationView[]
+  refreshExhausted: boolean
+  seed: string
+}

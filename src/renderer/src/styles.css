@@ -416,3 +416,60 @@ body {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* ===== 餐后彩蛋与全局 toast（课时 7） ===== */
+
+.egg-card {
+  background: var(--panel);
+  border: 1px dashed var(--accent);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.egg-card h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.egg-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.egg-actions button {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.egg-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.egg-actions .primary-button {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+}
+
+.toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(60, 38, 20, 0.92);
+  color: #fff;
+  font-size: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
