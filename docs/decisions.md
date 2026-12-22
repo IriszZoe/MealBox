@@ -100,6 +100,12 @@
 - 决定：`schema.sql` 末尾写入 `PRAGMA user_version = 1`；`initDatabase` 在执行 schema 前读取 `user_version`，仅当 `user_version=0`（全新库）且物品为空时才导入演示数据。设置页的“重新导入演示数据”（课时 8）是唯一允许破坏性重灌的入口。
 - 理由：数据库元数据不受用户数据增删影响，天然区分“从未初始化”与“被清空”；后续 schema 变更沿用 user_version 做迁移。
 
+### 1.15 为什么把 Git 提交身份从占位改为 GitHub 账号
+
+- 背景：课时 1 起仓库本地身份为 `MealBox Developer <dev@mealbox.local>`（占位），GitHub 不会将其关联到任何账号，提交无头像、不计入个人贡献图。
+- 决定：课时 5 收尾后把仓库本地身份改为 `IriszZoe <201030566+IriszZoe@users.noreply.github.com>`（GitHub noreply 邮箱，归属本人账号且不暴露真实邮箱），自课时 6 的提交起生效。
+- 说明：历史提交（Initial commit 的 `Iris`、课时 1~5 的 `MealBox Developer`）为同一人不同阶段的本地配置，不重写历史；本条记录作为 Git 历史中作者名不一致的统一解释。
+
 ## 2. AI 生成与人工审查
 
 > 开发过程中持续记录：AI 生成了什么、我如何审查、运行并修改。
