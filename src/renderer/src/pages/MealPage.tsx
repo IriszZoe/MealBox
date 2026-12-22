@@ -27,6 +27,14 @@ export function MealPage(): React.JSX.Element {
     }
   }, [])
 
+  const selectScene = useCallback((item: Scene) => {
+    setScene(item)
+    // 场景切换清空上一轮推荐与“换一批”累积状态，避免旧场景的排除集串到新场景
+    setResponse(null)
+    setShownIds([])
+    setError(null)
+  }, [])
+
   const start = useCallback(() => {
     void fetchRecommend({ scene }, [])
   }, [fetchRecommend, scene])
@@ -52,7 +60,7 @@ export function MealPage(): React.JSX.Element {
             key={item}
             type="button"
             className={`scene-chip${scene === item ? ' active' : ''}`}
-            onClick={() => setScene(item)}
+            onClick={() => selectScene(item)}
           >
             {item}
           </button>
@@ -73,7 +81,7 @@ export function MealPage(): React.JSX.Element {
         <p className="placeholder">选一个场景，点“今天吃什么”，开一盒就知道。</p>
       )}
 
-      {response !== null && current === null && (
+      {response !== null && current === null && result?.refreshExhausted !== true && (
         <p className="placeholder">
           {almostReady.length > 0
             ? '当前库存还没有能直接做的菜谱，看看下面的“差一点能做”。'

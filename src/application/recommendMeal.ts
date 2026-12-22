@@ -4,7 +4,7 @@ import type {
   RecommendMealResponse,
   RecommendMealResult
 } from '@shared/types'
-import { getAlmostReadyCombos, recommendMealCombos } from '@domain/meal'
+import { DEDUP_NOTES, getAlmostReadyCombos, recommendMealCombos } from '@domain/meal'
 import { normalizeSeed } from '@domain/random'
 import type { DomainCombo, DomainItemInfo, DomainStockLine, MealLogLine } from '@domain/types'
 import type { Clock, Repositories } from './repositories'
@@ -52,7 +52,7 @@ export function recommendMeal(deps: RecommendMealDeps, input: RecommendMealInput
       calories: rec.calories,
       stepsText: rec.stepsText
     })),
-    dedupNote: result.dedupLevel === 'week' ? '7 天内没重复' : result.repeatFallback ? '本周已吃过，按库存重新推荐' : '最近 3 天没重复',
+    dedupNote: DEDUP_NOTES[result.dedupLevel],
     repeatFallback: result.repeatFallback,
     refreshExhausted: result.refreshExhausted,
     seed

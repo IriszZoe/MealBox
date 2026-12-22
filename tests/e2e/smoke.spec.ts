@@ -58,6 +58,9 @@ test('正餐盲盒：点今天吃什么得到推荐卡与理由', async () => {
 test('正餐盲盒：换一批切换推荐且不重复', async () => {
   const window = await electronApp.firstWindow()
   await window.waitForLoadState('domcontentloaded')
+  // 不依赖上一用例停留的页面，自己导航到正餐盲盒
+  await window.getByRole('button', { name: '库存管理' }).click()
+  await window.getByRole('button', { name: '正餐盲盒' }).click()
   await window.getByRole('button', { name: '今天吃什么' }).click()
   await expect(window.getByRole('region', { name: '推荐卡' })).toBeVisible()
   const firstName = await window.locator('.recommend-name').textContent()
