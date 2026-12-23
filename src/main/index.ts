@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, screen } from 'electron'
 import { initDatabase, type MealBoxDb } from '@infrastructure/db'
 import { createRepositories, systemClock } from '@infrastructure/createRepositories'
 import type { Clock, Repositories } from '@application/repositories'
@@ -292,11 +292,14 @@ function registerIpcHandlers(clock: Clock): void {
 }
 
 function createWindow(): void {
+  // 按屏幕可用区域限制默认窗口尺寸（force-device-scale-factor 下
+  // workArea 为逻辑像素，高分屏 + WSLg 下默认 820 逻辑高度可能超出屏幕）
+  const workArea = screen.getPrimaryDisplay().workArea
   const window = new BrowserWindow({
-    width: 1200,
-    height: 820,
-    minWidth: 980,
-    minHeight: 680,
+    width: Math.min(1200, workArea.width),
+    height: Math.min(820, workArea.height),
+    minWidth: Math.min(980, workArea.width),
+    minHeight: Math.min(680, workArea.height),
     show: false,
     title: `${APP_NAME}（MealBox）`,
     backgroundColor: '#fff7ec',
