@@ -71,7 +71,7 @@ test('正餐盲盒：换一批切换推荐且不重复', async () => {
   await expect(window.locator('.recommend-name')).not.toHaveText(firstName ?? '')
 })
 
-test('正餐盲盒：确认做菜扣库存弹彩蛋，撤销恢复', async () => {
+test('正餐盲盒：确认做菜扣库存弹彩蛋，彩蛋可换一批与确认吃掉，可撤销', async () => {
   const window = await electronApp.firstWindow()
   await window.waitForLoadState('domcontentloaded')
   await window.getByRole('button', { name: '库存管理' }).click()
@@ -83,8 +83,18 @@ test('正餐盲盒：确认做菜扣库存弹彩蛋，撤销恢复', async () =>
   await expect(window.getByRole('status')).toContainText('已扣库存')
   await expect(window.getByText('要不要来个餐后彩蛋？')).toBeVisible()
 
-  await window.getByRole('button', { name: '不用了' }).click()
-  await expect(window.getByText('要不要来个餐后彩蛋？')).toBeHidden()
+  await window.getByRole('button', { name: '来一个' }).click()
+  const eggCard = window.getByRole('region', { name: '彩蛋推荐' })
+  await expect(eggCard).toBeVisible()
+  const firstSnack = await window.locator('.egg-card .recommend-name').textContent()
+
+  await eggCard.getByRole('button', { name: '换一批' }).click()
+  await expect(eggCard).toBeVisible()
+  await expect(window.locator('.egg-card .recommend-name')).not.toHaveText(firstSnack ?? '')
+
+  await eggCard.getByRole('button', { name: '确认吃掉' }).click()
+  await expect(window.getByRole('status')).toContainText('已扣库存，享受你的彩蛋吧')
+  await expect(window.getByRole('region', { name: '彩蛋推荐' })).toBeHidden()
 
   await window.getByRole('button', { name: '撤销最近一次' }).click()
   await expect(window.getByRole('status')).toContainText('已撤销最近一次操作')

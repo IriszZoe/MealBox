@@ -49,16 +49,14 @@ export function confirmComboConsume(
     }
     repos.inventory.applyQuantities(deltas)
 
-    // 低库存进补货：按扣减后的数量判断，建议量至少 1 向上取整（domain 已保证）
+    // 低库存进补货：直接复用扣减后的数量（deltas），避免二次重算漂移
+    const afterQtyByItem = new Map(deltas.map((delta) => [delta.itemId, delta.quantity]))
     const lowStock = computeLowStockSuggestions(
-      combo.items.map((line) => {
-        const stock = stockById.get(line.itemId)
-        return {
-          itemId: line.itemId,
-          quantity: stock ? roundQty(stock.quantity - line.requiredQty) : 0,
-          minQuantity: stock?.minQuantity ?? 0
-        }
-      })
+      combo.items.map((line) => ({
+        itemId: line.itemId,
+        quantity: afterQtyByItem.get(line.itemId) ?? 0,
+        minQuantity: stockById.get(line.itemId)?.minQuantity ?? 0
+      }))
     ).map((suggestion) => ({
       ...suggestion,
       itemName: itemsById.get(suggestion.itemId)?.name ?? `#${suggestion.itemId}`

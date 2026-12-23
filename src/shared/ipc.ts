@@ -19,6 +19,11 @@ export const IPC = {
   SNACK_CONFIRM: 'snack:confirm'
 } as const
 
+/**
+ * IPC 错误约定：写操作（confirm / undo）统一走 IpcResult 信封，
+ * AppError 在 main 边界转为 { ok:false, code, message }；读操作（recommend）
+ * 正常返回数据、异常时 reject，由 renderer 的 try/catch 兜底。
+ */
 export interface MealBoxApi {
   getAppInfo(): Promise<AppInfo>
   recommendMeal(input: RecommendMealInput): Promise<RecommendMealResponse>

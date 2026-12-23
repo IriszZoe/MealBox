@@ -20,6 +20,8 @@ export function MealPage({ showToast }: { showToast: (message: string) => void }
   const [eggStage, setEggStage] = useState<'hidden' | 'ask' | 'shown'>('hidden')
   const [snack, setSnack] = useState<RecommendSnackResponse | null>(null)
   const [snackShownIds, setSnackShownIds] = useState<number[]>([])
+  const [confirming, setConfirming] = useState(false)
+  const [confirmingSnack, setConfirmingSnack] = useState(false)
 
   const fetchRecommend = useCallback(async (input: RecommendMealInput, shown: number[]) => {
     setLoading(true)
@@ -61,30 +63,38 @@ export function MealPage({ showToast }: { showToast: (message: string) => void }
   const almostReady = response?.almostReady ?? []
 
   const confirm = useCallback(async () => {
-    if (!current || !result) return
-    const res = await window.mealbox.confirmMeal({
-      comboId: current.comboId,
-      seed: result.seed,
-      scene
-    })
-    if (!res.ok) {
-      showToast(res.message)
-      return
+    if (!current || !result || confirming) return
+    setConfirming(true)
+    try {
+      const res = await window.mealbox.confirmMeal({
+        comboId: current.comboId,
+        seed: result.seed,
+        scene
+      })
+      if (!res.ok) {
+        showToast(res.message)
+        return
+      }
+      showToast('已扣库存')
+      setEggStage('ask')
+      setSnack(null)
+      setSnackShownIds([])
+      // 库存已变化，保留换一批排除集刷新推荐
+      await fetchRecommend({ scene, excludedComboIds: shownIds }, shownIds)
+    } catch {
+      showToast('确认做菜失败，请稍后再试')
+    } finally {
+      setConfirming(false)
     }
-    showToast('已扣库存')
-    setEggStage('ask')
-    setSnack(null)
-    setSnackShownIds([])
-    // 库存已变化，保留换一批排除集刷新推荐
-    void fetchRecommend({ scene, excludedComboIds: shownIds }, shownIds)
-  }, [current, fetchRecommend, result, scene, showToast, shownIds])
+  }, [confirming, current, fetchRecommend, result, scene, showToast, shownIds])
 
   const openEgg = useCallback(async () => {
     setEggStage('shown')
     try {
       const data = await window.mealbox.recommendSnack({})
       setSnack(data)
-      setSnackShownIds(data.recommendations.map((rec) => rec.comboId))
+      // 与正餐一致：只展示第一条，不预先标记整批为已展示
+      setSnackShownIds([])
     } catch {
       showToast('彩蛋抽取失败，请稍后再试')
       setEggStage('hidden')
@@ -92,14 +102,18 @@ export function MealPage({ showToast }: { showToast: (message: string) => void }
   }, [showToast])
 
   const refreshSnack = useCallback(async () => {
+    const snackRec = snack?.recommendations[0]
+    if (!snackRec) return
     try {
-      const data = await window.mealbox.recommendSnack({ excludedComboIds: snackShownIds })
+      const data = await window.mealbox.recommendSnack({
+        excludedComboIds: [...snackShownIds, snackRec.comboId]
+      })
       setSnack(data)
-      setSnackShownIds([...snackShownIds, ...data.recommendations.map((rec) => rec.comboId)])
+      setSnackShownIds([...snackShownIds, snackRec.comboId])
     } catch {
       showToast('彩蛋抽取失败，请稍后再试')
     }
-  }, [showToast, snackShownIds])
+  }, [showToast, snack, snackShownIds])
 
   const closeEgg = useCallback(() => {
     setEggStage('hidden')
@@ -109,15 +123,22 @@ export function MealPage({ showToast }: { showToast: (message: string) => void }
 
   const confirmSnackItem = useCallback(async () => {
     const snackRec = snack?.recommendations[0]
-    if (!snackRec) return
-    const res = await window.mealbox.confirmSnack({ comboId: snackRec.comboId, seed: snack.seed })
-    if (!res.ok) {
-      showToast(res.message)
-      return
+    if (!snackRec || confirmingSnack) return
+    setConfirmingSnack(true)
+    try {
+      const res = await window.mealbox.confirmSnack({ comboId: snackRec.comboId, seed: snack.seed })
+      if (!res.ok) {
+        showToast(res.message)
+        return
+      }
+      showToast('已扣库存，享受你的彩蛋吧')
+      closeEgg()
+    } catch {
+      showToast('确认吃掉失败，请稍后再试')
+    } finally {
+      setConfirmingSnack(false)
     }
-    showToast('已扣库存，享受你的彩蛋吧')
-    closeEgg()
-  }, [closeEgg, showToast, snack])
+  }, [closeEgg, confirmingSnack, showToast, snack])
 
   return (
     <div className="meal-page">
@@ -179,8 +200,13 @@ export function MealPage({ showToast }: { showToast: (message: string) => void }
             <button type="button" onClick={refresh} disabled={loading}>
               换一批
             </button>
-            <button type="button" className="primary-button" disabled={loading} onClick={() => void confirm()}>
-              确认做菜
+            <button
+              type="button"
+              className="primary-button"
+              disabled={loading || confirming}
+              onClick={() => void confirm()}
+            >
+              {confirming ? '确认中…' : '确认做菜'}
             </button>
           </div>
         </section>
@@ -228,8 +254,13 @@ export function MealPage({ showToast }: { showToast: (message: string) => void }
                 ))}
               </div>
               <div className="egg-actions">
-                <button type="button" className="primary-button" onClick={() => void confirmSnackItem()}>
-                  确认吃掉
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={confirmingSnack}
+                  onClick={() => void confirmSnackItem()}
+                >
+                  {confirmingSnack ? '确认中…' : '确认吃掉'}
                 </button>
                 <button type="button" onClick={() => void refreshSnack()}>换一批</button>
                 <button type="button" onClick={closeEgg}>关闭</button>

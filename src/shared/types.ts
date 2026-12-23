@@ -153,7 +153,7 @@ export interface ConfirmConsumeResult {
   consumed: ConsumedItemView[]
   lowStock: LowStockView[]
   seed: string | null
-  scene: string | null
+  scene: Scene | null
 }
 
 export interface UndoResult {

@@ -9,7 +9,7 @@ import { confirmMeal } from '@application/confirmMeal'
 import { confirmSnack } from '@application/confirmSnack'
 import { recommendSnack } from '@application/recommendSnack'
 import { undoLast } from '@application/undoLast'
-import { AppError, friendlyMessage } from '@shared/errors'
+import { AppError, ErrorCodes, friendlyMessage } from '@shared/errors'
 import { SCENES, APP_NAME, APP_SLOGAN } from '@shared/constants'
 import { IPC } from '@shared/ipc'
 import type {
@@ -28,7 +28,9 @@ function readIntField(input: unknown, field: string): number {
     typeof input === 'object' && input !== null && field in input
       ? (input as Record<string, unknown>)[field]
       : undefined
-  if (!Number.isInteger(value)) throw new AppError('INVALID_ARGUMENT', `${field} 必须是整数`)
+  if (!Number.isInteger(value)) {
+    throw new AppError(ErrorCodes.INVALID_ARGUMENT, `${field} 必须是整数`)
+  }
   return value as number
 }
 
