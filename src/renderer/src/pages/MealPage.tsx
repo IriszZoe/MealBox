@@ -10,7 +10,13 @@ function formatQty(qty: number): string {
   return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
 }
 
-export function MealPage({ showToast }: { showToast: (message: string) => void }): React.JSX.Element {
+export function MealPage({
+  showToast,
+  onDataChanged
+}: {
+  showToast: (message: string) => void
+  onDataChanged: () => void
+}): React.JSX.Element {
   const [scene, setScene] = useState<Scene>('随便')
   const [loading, setLoading] = useState(false)
   const [shownIds, setShownIds] = useState<number[]>([])
@@ -79,6 +85,7 @@ export function MealPage({ showToast }: { showToast: (message: string) => void }
       setEggStage('ask')
       setSnack(null)
       setSnackShownIds([])
+      onDataChanged()
       // 库存已变化，保留换一批排除集刷新推荐
       await fetchRecommend({ scene, excludedComboIds: shownIds }, shownIds)
     } catch {
@@ -86,7 +93,7 @@ export function MealPage({ showToast }: { showToast: (message: string) => void }
     } finally {
       setConfirming(false)
     }
-  }, [confirming, current, fetchRecommend, result, scene, showToast, shownIds])
+  }, [confirming, current, fetchRecommend, onDataChanged, result, scene, showToast, shownIds])
 
   const openEgg = useCallback(async () => {
     setEggStage('shown')
@@ -132,13 +139,14 @@ export function MealPage({ showToast }: { showToast: (message: string) => void }
         return
       }
       showToast('已扣库存，享受你的彩蛋吧')
+      onDataChanged()
       closeEgg()
     } catch {
       showToast('确认吃掉失败，请稍后再试')
     } finally {
       setConfirmingSnack(false)
     }
-  }, [closeEgg, confirmingSnack, showToast, snack])
+  }, [closeEgg, confirmingSnack, onDataChanged, showToast, snack])
 
   return (
     <div className="meal-page">

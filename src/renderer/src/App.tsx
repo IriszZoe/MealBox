@@ -2,6 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { APP_NAME, APP_SLOGAN, SKINS, type SkinId } from '@shared/constants'
 import type { AppInfo } from '@shared/types'
 import { MealPage } from './pages/MealPage'
+import { FruitPage } from './pages/FruitPage'
+import { InventoryPage } from './pages/InventoryPage'
+import { ShoppingPage } from './pages/ShoppingPage'
+import { LogsPage } from './pages/LogsPage'
+import { SettingsPage } from './pages/SettingsPage'
 
 type PageId = 'meal' | 'fruit' | 'inventory' | 'shopping' | 'logs' | 'settings'
 
@@ -14,15 +19,6 @@ const NAV_ITEMS: { id: PageId; label: string; icon: string }[] = [
   { id: 'settings', label: '设置', icon: '⚙️' }
 ]
 
-const PAGE_TITLES: Record<PageId, string> = {
-  meal: '正餐盲盒',
-  fruit: '水果盲盒',
-  inventory: '库存管理',
-  shopping: '补货清单',
-  logs: '操作记录',
-  settings: '设置'
-}
-
 function App(): React.JSX.Element {
   const [page, setPage] = useState<PageId>('meal')
   const [skin, setSkin] = useState<SkinId>('warm_sun')
@@ -30,6 +26,7 @@ function App(): React.JSX.Element {
   const [info, setInfo] = useState<AppInfo | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [undoing, setUndoing] = useState(false)
+  const [canUndo, setCanUndo] = useState(false)
   const toastTimer = useRef<number | null>(null)
 
   const showToast = useCallback((message: string) => {
@@ -38,8 +35,25 @@ function App(): React.JSX.Element {
     toastTimer.current = window.setTimeout(() => setToast(null), 2600)
   }, [])
 
+  const refreshCanUndo = useCallback(async () => {
+    try {
+      setCanUndo(await window.mealbox.hasUndoable())
+    } catch {
+      // 查询失败保留当前状态
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshCanUndo()
+  }, [refreshCanUndo])
+
+  // 各页面消耗 / 损耗 / 重置后回调：刷新顶栏撤销可用状态
+  const handleDataChanged = useCallback(() => {
+    void refreshCanUndo()
+  }, [refreshCanUndo])
+
   const undoLast = useCallback(async () => {
-    if (undoing) return
+    if (undoing || !canUndo) return
     setUndoing(true)
     try {
       const res = await window.mealbox.undoLast()
@@ -48,8 +62,9 @@ function App(): React.JSX.Element {
       showToast('撤销失败，请稍后再试')
     } finally {
       setUndoing(false)
+      void refreshCanUndo()
     }
-  }, [showToast, undoing])
+  }, [canUndo, refreshCanUndo, showToast, undoing])
 
   useEffect(() => {
     let cancelled = false
@@ -104,8 +119,8 @@ function App(): React.JSX.Element {
             <button
               type="button"
               className="undo-button"
-              disabled={undoing}
-              title="撤销最近一次消耗 / 损耗"
+              disabled={undoing || !canUndo}
+              title={canUndo ? '撤销最近一次消耗 / 损耗' : '没有可撤销的操作'}
               onClick={() => void undoLast()}
             >
               {undoing ? '撤销中…' : '撤销最近一次'}
@@ -120,13 +135,17 @@ function App(): React.JSX.Element {
         )}
 
         <main className="content">
-          {page === 'meal' ? (
-            <MealPage showToast={showToast} />
-          ) : (
-            <section className="page-card">
-              <h2>{PAGE_TITLES[page]}</h2>
-              <p className="placeholder">功能开发中，敬请期待。</p>
-            </section>
+          {page === 'meal' && <MealPage showToast={showToast} onDataChanged={handleDataChanged} />}
+          {page === 'fruit' && <FruitPage showToast={showToast} onDataChanged={handleDataChanged} />}
+          {page === 'inventory' && <InventoryPage showToast={showToast} onDataChanged={handleDataChanged} />}
+          {page === 'shopping' && <ShoppingPage showToast={showToast} onDataChanged={handleDataChanged} />}
+          {page === 'logs' && <LogsPage />}
+          {page === 'settings' && (
+            <SettingsPage
+              showToast={showToast}
+              onDataChanged={handleDataChanged}
+              onSkinChanged={setSkin}
+            />
           )}
         </main>
       </div>

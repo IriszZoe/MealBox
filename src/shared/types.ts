@@ -1,4 +1,4 @@
-import type { ComboType, ItemCategory, OpType, Scene, SkinId } from './constants'
+import type { ComboType, ItemCategory, OpType, Scene, SkinId, WasteReason } from './constants'
 
 export interface AppInfo {
   name: string
@@ -169,4 +169,93 @@ export interface RecommendSnackResponse {
   recommendations: MealRecommendationView[]
   refreshExhausted: boolean
   seed: string
+}
+
+/* ===== 课时 8：水果盲盒 / 损耗 / 库存 / 补货 / 日志 / 设置 ===== */
+
+export interface FruitPickView {
+  itemId: number
+  name: string
+  icon: string | null
+  calories: number
+  reason: string[]
+}
+
+export interface PickFruitInput {
+  /** “换一批”传入已展示的 item_id 列表 */
+  excludedItemIds?: number[]
+}
+
+export interface PickFruitResponse {
+  picks: FruitPickView[]
+  exhausted: boolean
+  seed: string
+}
+
+export interface ConfirmFruitInput {
+  itemId: number
+  seed?: string | null
+}
+
+export interface ConfirmFruitResult {
+  itemId: number
+  name: string
+  beforeQty: number
+  afterQty: number
+  lowStock: LowStockView[]
+}
+
+export interface WasteItemInput {
+  itemId: number
+  quantity: number
+  /** 坏掉 / 过期 / 其他 */
+  reason: WasteReason
+  note?: string | null
+}
+
+export interface WasteResult {
+  itemId: number
+  name: string
+  quantity: number
+  lowStock: LowStockView[]
+}
+
+export type ExpiryStatusView = 'expired' | 'today' | 'near' | 'ok' | null
+
+export interface InventoryRowView extends InventoryItem {
+  expiryStatus: ExpiryStatusView
+  lowStock: boolean
+}
+
+export interface UpsertItemInput {
+  /** 有 id 为编辑，无 id 为新增 */
+  id?: number
+  name: string
+  category: ItemCategory
+  unit: string | null
+  icon: string | null
+  caloriesPerUnit: number | null
+  sceneTags: string[]
+  quantity: number
+  expireDate: string | null
+  minQuantity: number
+}
+
+export interface ShoppingListResponse {
+  pending: ShoppingItem[]
+  done: ShoppingItem[]
+}
+
+export interface OperationLogView {
+  id: number
+  opType: OpType
+  summary: string
+  note: string | null
+  createdAt: string
+  undone: boolean
+}
+
+export interface UpdateSettingsInput {
+  skin?: SkinId
+  fixedSeed?: string
 }

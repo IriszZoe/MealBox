@@ -41,6 +41,16 @@ export function checkFruitConsumable(
   return { ok: true }
 }
 
+/**
+ * 损耗数量校验（需求 4.6）：数量 > 0 且不超过当前库存；
+ * 过期物品允许损耗（过期库存只能走损耗通道），当天到期与临期同样允许。
+ */
+export function checkWasteAmount(stock: DomainStockLine | null, amount: number): ConsumptionCheck {
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, code: ErrorCodes.INVALID_QUANTITY }
+  if (!stock || amount > stock.quantity) return { ok: false, code: ErrorCodes.INSUFFICIENT_STOCK }
+  return { ok: true }
+}
+
 export interface LowStockSuggestion {
   itemId: number
   suggestedQty: number

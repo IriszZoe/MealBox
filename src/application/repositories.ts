@@ -32,6 +32,22 @@ export interface InventoryRepository {
   applyQuantities(changes: Array<{ itemId: number; quantity: number }>): void
   /** 库存管理页展示行（item + inventory + favorite 组装） */
   listInventory(): InventoryItem[]
+  /**
+   * 新增（不含 id）或编辑（含 id）物品及其库存：事务内写 items + inventory 两表。
+   * 返回物品 id。
+   */
+  upsertItem(input: {
+    id: number | null
+    name: string
+    category: InventoryItem['category']
+    unit: string | null
+    icon: string | null
+    caloriesPerUnit: number | null
+    sceneTags: string[]
+    quantity: number
+    expireDate: string | null
+    minQuantity: number
+  }): number
 }
 
 export interface ComboRepository {
@@ -52,6 +68,8 @@ export interface LogRepository {
    * domain 的 collectDedupIds 负责，repository 不做一半留一半。
    */
   listMealLogs(): MealLogLine[]
+  /** 全部操作日志，按 id 倒序（操作记录页展示用） */
+  listLogs(): OperationLog[]
   /** 最近一条未撤销日志（撤销最近一次的入口） */
   getLatestActive(): OperationLog | null
   markUndone(logId: number): void
@@ -88,6 +106,11 @@ export interface FavoriteRepository {
   toggleFavorite(itemId: number): boolean
 }
 
+export interface DemoDataRepository {
+  /** 清空并重新导入演示数据（仅设置页“重新导入演示数据”显式触发，决策 1.14） */
+  reset(): void
+}
+
 export interface Repositories {
   transaction: TransactionRunner
   items: ItemRepository
@@ -97,4 +120,5 @@ export interface Repositories {
   shopping: ShoppingListRepository
   settings: SettingsRepository
   favorites: FavoriteRepository
+  demo: DemoDataRepository
 }

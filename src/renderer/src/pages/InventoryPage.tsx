@@ -1,0 +1,333 @@
+import { useCallback, useEffect, useState } from 'react'
+import { ITEM_CATEGORIES } from '@shared/constants'
+import type { InventoryRowView, UpsertItemInput } from '@shared/types'
+import { WasteDialog } from '../components/WasteDialog'
+
+const CATEGORY_LABELS: Record<(typeof ITEM_CATEGORIES)[number], string> = {
+  ingredient: '食材',
+  snack: '零食',
+  fruit: '水果'
+}
+
+type ExpiryLabel = { text: string; className: string } | null
+
+function expiryLabel(row: InventoryRowView): ExpiryLabel {
+  if (row.expiryStatus === 'expired') return { text: '已过期', className: 'expired-tag' }
+  if (row.expiryStatus === 'today') return { text: '今天到期', className: 'today-tag' }
+  if (row.expiryStatus === 'near') return { text: '临期', className: 'near-tag' }
+  return null
+}
+
+function formatQty(qty: number): string {
+  return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
+}
+
+export function InventoryPage({
+  showToast,
+  onDataChanged
+}: {
+  showToast: (message: string) => void
+  onDataChanged: () => void
+}): React.JSX.Element {
+  const [category, setCategory] = useState<(typeof ITEM_CATEGORIES)[number]>('ingredient')
+  const [rows, setRows] = useState<InventoryRowView[]>([])
+  const [loading, setLoading] = useState(true)
+  const [wasteItem, setWasteItem] = useState<InventoryRowView | null>(null)
+  const [editing, setEditing] = useState<InventoryRowView | 'new' | null>(null)
+
+  const reload = useCallback(async () => {
+    try {
+      setRows(await window.mealbox.getInventory())
+    } catch {
+      showToast('库存加载失败，请稍后再试')
+    } finally {
+      setLoading(false)
+    }
+  }, [showToast])
+
+  useEffect(() => {
+    void reload()
+  }, [reload])
+
+  const toggleFavorite = useCallback(
+    async (row: InventoryRowView) => {
+      try {
+        const res = await window.mealbox.toggleFavorite(row.id)
+        if (!res.ok) {
+          showToast(res.message)
+          return
+        }
+        showToast(res.data.favorite ? `已标记偏爱 ${row.name}` : `已取消偏爱 ${row.name}`)
+        onDataChanged()
+        await reload()
+      } catch {
+        showToast('操作失败，请稍后再试')
+      }
+    },
+    [onDataChanged, reload, showToast]
+  )
+
+  const visible = rows.filter((row) => row.category === category)
+
+  return (
+    <div className="inventory-page">
+      <div className="scene-row">
+        {ITEM_CATEGORIES.map((item) => (
+          <button
+            key={item}
+            type="button"
+            className={`scene-chip${category === item ? ' active' : ''}`}
+            onClick={() => setCategory(item)}
+          >
+            {CATEGORY_LABELS[item]}
+          </button>
+        ))}
+        <button type="button" className="primary-button" onClick={() => setEditing('new')}>
+          新增物品
+        </button>
+      </div>
+
+      {loading ? (
+        <p className="placeholder">加载中…</p>
+      ) : visible.length === 0 ? (
+        <p className="placeholder">该分类下还没有物品，点“新增物品”录入。</p>
+      ) : (
+        <table className="inventory-table">
+          <thead>
+            <tr>
+              <th>物品</th>
+              <th>数量</th>
+              <th>过期日</th>
+              <th>最低库存</th>
+              <th>状态</th>
+              <th>偏爱</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((row) => {
+              const label = expiryLabel(row)
+              return (
+                <tr key={row.id} className={row.expiryStatus === 'expired' ? 'row-expired' : ''}>
+                  <td>
+                    {row.icon ?? ''} {row.name}
+                  </td>
+                  <td>
+                    {formatQty(row.quantity)} {row.unit ?? ''}
+                  </td>
+                  <td>{row.expireDate ?? '—'}</td>
+                  <td>{formatQty(row.minQuantity)}</td>
+                  <td>
+                    <span className="status-tags">
+                      {label !== null && <span className={label.className}>{label.text}</span>}
+                      {row.lowStock && <span className="near-tag">低库存</span>}
+                      {!label && !row.lowStock && <span className="reason-chip">正常</span>}
+                    </span>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className={`star${row.favorite ? ' active' : ''}`}
+                      title={row.favorite ? '取消偏爱' : '标记偏爱'}
+                      onClick={() => void toggleFavorite(row)}
+                    >
+                      {row.favorite ? '★' : '☆'}
+                    </button>
+                  </td>
+                  <td className="row-actions">
+                    <button type="button" onClick={() => setEditing(row)}>
+                      编辑
+                    </button>
+                    <button type="button" onClick={() => setWasteItem(row)}>
+                      损耗
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+
+      {wasteItem !== null && (
+        <WasteDialog
+          item={wasteItem}
+          onClose={() => setWasteItem(null)}
+          onDone={() => {
+            setWasteItem(null)
+            void reload()
+          }}
+          showToast={showToast}
+          onDataChanged={onDataChanged}
+        />
+      )}
+
+      {editing !== null && (
+        <ItemForm
+          initial={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          showToast={showToast}
+          onSaved={() => {
+            setEditing(null)
+            onDataChanged()
+            void reload()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function ItemForm({
+  initial,
+  onClose,
+  onSaved,
+  showToast
+}: {
+  initial: InventoryRowView | null
+  onClose: () => void
+  onSaved: () => void
+  showToast: (message: string) => void
+}): React.JSX.Element {
+  const [form, setForm] = useState<UpsertItemInput>(
+    initial === null
+      ? {
+          name: '',
+          category: 'ingredient',
+          unit: null,
+          icon: null,
+          caloriesPerUnit: null,
+          sceneTags: [],
+          quantity: 1,
+          expireDate: null,
+          minQuantity: 0
+        }
+      : {
+          id: initial.id,
+          name: initial.name,
+          category: initial.category,
+          unit: initial.unit,
+          icon: initial.icon,
+          caloriesPerUnit: initial.caloriesPerUnit,
+          sceneTags: initial.sceneTags,
+          quantity: initial.quantity,
+          expireDate: initial.expireDate,
+          minQuantity: initial.minQuantity
+        }
+  )
+  const [saving, setSaving] = useState(false)
+
+  const save = async (): Promise<void> => {
+    setSaving(true)
+    try {
+      const res = await window.mealbox.upsertItem(form)
+      if (!res.ok) {
+        showToast(res.message)
+        return
+      }
+      showToast(initial === null ? '已新增物品' : '已保存修改')
+      onSaved()
+    } catch {
+      showToast('保存失败，请稍后再试')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="modal-mask" role="dialog" aria-label="物品表单">
+      <div className="modal">
+        <h3>{initial === null ? '新增物品' : `编辑 ${initial.name}`}</h3>
+        <label className="form-row">
+          <span>名称</span>
+          <input
+            type="text"
+            value={form.name}
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+          />
+        </label>
+        <label className="form-row">
+          <span>分类</span>
+          <select
+            value={form.category}
+            onChange={(event) => setForm({ ...form, category: event.target.value as UpsertItemInput['category'] })}
+          >
+            {ITEM_CATEGORIES.map((item) => (
+              <option key={item} value={item}>
+                {CATEGORY_LABELS[item]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="form-row">
+          <span>图标</span>
+          <input
+            type="text"
+            placeholder="emoji，可选"
+            value={form.icon ?? ''}
+            onChange={(event) => setForm({ ...form, icon: event.target.value === '' ? null : event.target.value })}
+          />
+        </label>
+        <label className="form-row">
+          <span>单位</span>
+          <input
+            type="text"
+            placeholder="个 / 份 / 盒，可选"
+            value={form.unit ?? ''}
+            onChange={(event) => setForm({ ...form, unit: event.target.value === '' ? null : event.target.value })}
+          />
+        </label>
+        <label className="form-row">
+          <span>卡路里/单位</span>
+          <input
+            type="number"
+            min="0"
+            value={form.caloriesPerUnit ?? ''}
+            onChange={(event) =>
+              setForm({
+                ...form,
+                caloriesPerUnit: event.target.value === '' ? null : Number(event.target.value)
+              })
+            }
+          />
+        </label>
+        <label className="form-row">
+          <span>数量</span>
+          <input
+            type="number"
+            min="0"
+            value={form.quantity}
+            onChange={(event) => setForm({ ...form, quantity: Number(event.target.value) })}
+          />
+        </label>
+        <label className="form-row">
+          <span>过期日</span>
+          <input
+            type="date"
+            value={form.expireDate ?? ''}
+            onChange={(event) =>
+              setForm({ ...form, expireDate: event.target.value === '' ? null : event.target.value })
+            }
+          />
+        </label>
+        <label className="form-row">
+          <span>最低库存</span>
+          <input
+            type="number"
+            min="0"
+            value={form.minQuantity}
+            onChange={(event) => setForm({ ...form, minQuantity: Number(event.target.value) })}
+          />
+        </label>
+        <div className="egg-actions">
+          <button type="button" className="primary-button" disabled={saving} onClick={() => void save()}>
+            {saving ? '保存中…' : '保存'}
+          </button>
+          <button type="button" onClick={onClose}>
+            取消
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

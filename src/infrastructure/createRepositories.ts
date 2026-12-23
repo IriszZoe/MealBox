@@ -1,6 +1,7 @@
 import type { Clock, Repositories } from '@application/repositories'
 import type { MealBoxDb } from './db'
 import { ComboSqliteRepository } from './comboRepository'
+import { DemoSqliteRepository } from './demoRepository'
 import { FavoriteSqliteRepository } from './favoriteRepository'
 import { InventorySqliteRepository } from './inventoryRepository'
 import { ItemSqliteRepository } from './itemRepository'
@@ -15,9 +16,14 @@ export const systemClock: Clock = {
 
 /**
  * 组装全部 repository；main 进程启动时注入（测试可注入固定 Clock）。
+ * databaseDir 供 demo.reset 定位 seed.sql。
  * 事务由 better-sqlite3 的 db.transaction 提供，嵌套调用自动降级为 savepoint。
  */
-export function createRepositories(db: MealBoxDb, clock: Clock = systemClock): Repositories {
+export function createRepositories(
+  db: MealBoxDb,
+  clock: Clock = systemClock,
+  databaseDir = ''
+): Repositories {
   return {
     transaction: {
       run<T>(work: () => T): T {
@@ -30,6 +36,7 @@ export function createRepositories(db: MealBoxDb, clock: Clock = systemClock): R
     logs: new LogSqliteRepository(db),
     shopping: new ShoppingSqliteRepository(db, clock),
     settings: new SettingsSqliteRepository(db),
-    favorites: new FavoriteSqliteRepository(db, clock)
+    favorites: new FavoriteSqliteRepository(db, clock),
+    demo: new DemoSqliteRepository(db, databaseDir)
   }
 }

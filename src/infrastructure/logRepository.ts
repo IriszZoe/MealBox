@@ -36,6 +36,7 @@ function toOperationLog(row: LogRow): OperationLog {
 export class LogSqliteRepository implements LogRepository {
   private readonly insert: SqlStatement
   private readonly selectMeals: SqlStatement
+  private readonly selectAll: SqlStatement
   private readonly selectLatest: SqlStatement
   private readonly updateUndone: SqlStatement
 
@@ -48,6 +49,7 @@ export class LogSqliteRepository implements LogRepository {
       `SELECT combo_id, created_at, undone FROM operation_logs
        WHERE op_type = 'meal' AND combo_id IS NOT NULL ORDER BY id`
     )
+    this.selectAll = db.prepare('SELECT * FROM operation_logs ORDER BY id DESC')
     this.selectLatest = db.prepare(
       'SELECT * FROM operation_logs WHERE undone = 0 ORDER BY id DESC LIMIT 1'
     )
@@ -80,6 +82,10 @@ export class LogSqliteRepository implements LogRepository {
       createdAt: row.created_at,
       undone: row.undone === 1
     }))
+  }
+
+  listLogs(): OperationLog[] {
+    return (this.selectAll.all() as LogRow[]).map(toOperationLog)
   }
 
   getLatestActive(): OperationLog | null {

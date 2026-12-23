@@ -22,6 +22,8 @@ export interface OperationPayload {
   seed: string | null
   scene: string | null
   note: string | null
+  /** 损耗原因（坏掉 / 过期 / 其他），仅 opType='waste' 时记录 */
+  reason?: string | null
   items: PayloadItemDelta[]
   shopping: PayloadShoppingChange[]
 }
@@ -55,6 +57,9 @@ function isOperationPayload(value: unknown): value is OperationPayload {
   ) return false
   if (
     v.note !== null && typeof v.note !== 'string'
+  ) return false
+  if (
+    v.reason !== undefined && v.reason !== null && typeof v.reason !== 'string'
   ) return false
   if (!Array.isArray(v.items) || !v.items.every(isItemDelta)) return false
   if (!Array.isArray(v.shopping) || !v.shopping.every(isShoppingChange)) return false

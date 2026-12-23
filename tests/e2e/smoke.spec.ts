@@ -36,7 +36,8 @@ test('启动后显示项目名、slogan 与左侧导航', async () => {
   }
 
   await window.getByRole('button', { name: '库存管理' }).click()
-  await expect(window.getByRole('heading', { name: '库存管理' })).toBeVisible()
+  await expect(window.getByRole('button', { name: '新增物品' })).toBeVisible()
+  await expect(window.locator('.inventory-table')).toBeVisible()
 })
 
 test('正餐盲盒：点今天吃什么得到推荐卡与理由', async () => {
@@ -98,4 +99,54 @@ test('正餐盲盒：确认做菜扣库存弹彩蛋，彩蛋可换一批与确�
 
   await window.getByRole('button', { name: '撤销最近一次' }).click()
   await expect(window.getByRole('status')).toContainText('已撤销最近一次操作')
+})
+
+test('水果盲盒：抽取、确认吃掉并撤销', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  await window.getByRole('button', { name: '水果盲盒' }).click()
+  await window.getByRole('button', { name: '抽个水果' }).click()
+
+  const card = window.getByRole('region', { name: '水果卡' })
+  await expect(card).toBeVisible()
+  await expect(card.locator('.calorie-badge')).toContainText('kcal')
+
+  await card.getByRole('button', { name: '确认吃掉' }).click()
+  await expect(window.getByRole('status')).toContainText('已扣库存')
+
+  await window.getByRole('button', { name: '撤销最近一次' }).click()
+  await expect(window.getByRole('status')).toContainText('已撤销最近一次操作')
+})
+
+test('库存管理：状态标签、损耗并撤销', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  await window.getByRole('button', { name: '库存管理' }).click()
+  await expect(window.locator('.inventory-table')).toBeVisible()
+  // 演示数据预埋的过期黄瓜与临期鸡胸肉标签
+  await expect(window.locator('.inventory-table .expired-tag').first()).toBeVisible()
+
+  // 损耗一行：切到水果 Tab，找到香蕉行点损耗，默认数量 1 确认
+  await window.locator('.inventory-page').getByRole('button', { name: '水果', exact: true }).click()
+  const bananaRow = window.locator('.inventory-table tbody tr', { hasText: '香蕉' })
+  await bananaRow.getByRole('button', { name: '损耗' }).click()
+  const dialog = window.getByRole('dialog', { name: '损耗弹窗' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: '确认损耗' }).click()
+  await expect(window.getByRole('status')).toContainText('已损耗 香蕉')
+
+  await window.getByRole('button', { name: '撤销最近一次' }).click()
+  await expect(window.getByRole('status')).toContainText('已撤销最近一次操作')
+})
+
+test('设置：切换皮肤即时生效', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  await window.getByRole('button', { name: '设置' }).click()
+
+  await window.locator('.settings-page').getByRole('button', { name: '清新餐桌' }).click()
+  await expect(window.locator('.app')).toHaveAttribute('data-skin', 'fresh_table')
+
+  await window.locator('.settings-page').getByRole('button', { name: '暖阳厨房' }).click()
+  await expect(window.locator('.app')).toHaveAttribute('data-skin', 'warm_sun')
 })

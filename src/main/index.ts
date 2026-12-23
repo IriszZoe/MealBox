@@ -9,13 +9,22 @@ import { confirmMeal } from '@application/confirmMeal'
 import { confirmSnack } from '@application/confirmSnack'
 import { recommendSnack } from '@application/recommendSnack'
 import { undoLast } from '@application/undoLast'
+import { pickFruit } from '@application/pickFruit'
+import { confirmFruit } from '@application/confirmFruit'
+import { wasteItem } from '@application/wasteItem'
+import { getInventory, upsertItem, toggleFavorite } from '@application/inventory'
+import { getShoppingList, markShoppingDone } from '@application/shopping'
+import { getOperationLogs, hasUndoable } from '@application/logs'
+import { updateSettings } from '@application/updateSettings'
+import { resetDemoData } from '@application/resetDemoData'
 import { AppError, ErrorCodes, friendlyMessage } from '@shared/errors'
-import { SCENES, APP_NAME, APP_SLOGAN } from '@shared/constants'
+import { SCENES, WASTE_REASONS, APP_NAME, APP_SLOGAN } from '@shared/constants'
 import { IPC } from '@shared/ipc'
 import type {
   AppInfo,
   IpcResult,
-  RecommendMealInput
+  RecommendMealInput,
+  UpdateSettingsInput
 } from '@shared/types'
 import { loadEnvFile } from './env'
 
@@ -56,10 +65,57 @@ function readScene(input: unknown): RecommendMealInput['scene'] | null {
     : null
 }
 
-function readExcluded(input: unknown): unknown {
-  return typeof input === 'object' && input !== null && 'excludedComboIds' in input
-    ? (input as Record<string, unknown>).excludedComboIds
+function readExcluded(input: unknown, field: string): unknown {
+  return typeof input === 'object' && input !== null && field in input
+    ? (input as Record<string, unknown>)[field]
     : []
+}
+
+function readNumberField(input: unknown, field: string): number {
+  const value =
+    typeof input === 'object' && input !== null && field in input
+      ? (input as Record<string, unknown>)[field]
+      : undefined
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new AppError(ErrorCodes.INVALID_ARGUMENT, `${field} 必须是数字`)
+  }
+  return value
+}
+
+function readStringField(input: unknown, field: string, fallback: string | null): string | null {
+  const value =
+    typeof input === 'object' && input !== null && field in input
+      ? (input as Record<string, unknown>)[field]
+      : fallback
+  return typeof value === 'string' ? value : fallback
+}
+
+function parseUpsertItem(input: unknown): Parameters<typeof upsertItem>[1] {
+  const record = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>
+  const rawId = record['id']
+  const category = readStringField(input, 'category', '')
+  const expireDate = readStringField(input, 'expireDate', null)
+  const sceneTags = Array.isArray(record['sceneTags'])
+    ? (record['sceneTags'] as unknown[]).filter((tag): tag is string => typeof tag === 'string')
+    : []
+  const calories = record['caloriesPerUnit']
+  const minQty = record['minQuantity']
+  const quantity = record['quantity']
+  if (typeof quantity !== 'number' || typeof minQty !== 'number') {
+    throw new AppError(ErrorCodes.INVALID_ARGUMENT, '数量字段必须是数字')
+  }
+  return {
+    id: typeof rawId === 'number' && Number.isInteger(rawId) ? rawId : undefined,
+    name: readStringField(input, 'name', '') ?? '',
+    category: category as Parameters<typeof upsertItem>[1]['category'],
+    unit: readStringField(input, 'unit', null),
+    icon: readStringField(input, 'icon', null),
+    caloriesPerUnit: typeof calories === 'number' ? calories : null,
+    sceneTags,
+    quantity,
+    expireDate: expireDate === '' ? null : expireDate,
+    minQuantity: minQty
+  }
 }
 
 function resolveDatabasePath(): string {
@@ -136,7 +192,9 @@ function registerIpcHandlers(clock: Clock): void {
   )
 
   ipcMain.handle(IPC.SNACK_RECOMMEND, (_event, input: unknown) =>
-    recommendSnack({ repos: requireRepos(), clock }, { excludedComboIds: sanitizeExcluded(readExcluded(input)) })
+    recommendSnack({ repos: requireRepos(), clock }, {
+      excludedComboIds: sanitizeExcluded(readExcluded(input, 'excludedComboIds'))
+    })
   )
 
   ipcMain.handle(IPC.SNACK_CONFIRM, (_event, input: unknown) =>
@@ -146,6 +204,84 @@ function registerIpcHandlers(clock: Clock): void {
       return confirmSnack({ repos: requireRepos(), clock }, { comboId, seed, scene: null })
     })
   )
+
+  ipcMain.handle(IPC.FRUIT_PICK, (_event, input: unknown) =>
+    pickFruit({ repos: requireRepos(), clock }, {
+      excludedItemIds: sanitizeExcluded(readExcluded(input, 'excludedItemIds'))
+    })
+  )
+
+  ipcMain.handle(IPC.FRUIT_CONFIRM, (_event, input: unknown) =>
+    wrap(() =>
+      confirmFruit({ repos: requireRepos(), clock }, {
+        itemId: readIntField(input, 'itemId'),
+        seed: readSeed(input)
+      })
+    )
+  )
+
+  ipcMain.handle(IPC.WASTE_ITEM, (_event, input: unknown) =>
+    wrap(() => {
+      const rawReason = readStringField(input, 'reason', '坏掉')
+      return wasteItem({ repos: requireRepos(), clock }, {
+        itemId: readIntField(input, 'itemId'),
+        quantity: readNumberField(input, 'quantity'),
+        reason: WASTE_REASONS.includes(rawReason as never)
+          ? (rawReason as (typeof WASTE_REASONS)[number])
+          : '坏掉',
+        note: readStringField(input, 'note', null)
+      })
+    })
+  )
+
+  ipcMain.handle(IPC.INVENTORY_LIST, () => getInventory({ repos: requireRepos(), clock }))
+
+  ipcMain.handle(IPC.ITEM_UPSERT, (_event, input: unknown) =>
+    wrap(() => ({ itemId: upsertItem({ repos: requireRepos(), clock }, parseUpsertItem(input)) }))
+  )
+
+  ipcMain.handle(IPC.FAVORITE_TOGGLE, (_event, itemId: unknown) =>
+    wrap(() => {
+      if (!Number.isInteger(itemId)) {
+        throw new AppError(ErrorCodes.INVALID_ARGUMENT, 'itemId 必须是整数')
+      }
+      return { favorite: toggleFavorite({ repos: requireRepos() }, itemId as number) }
+    })
+  )
+
+  ipcMain.handle(IPC.SHOPPING_LIST, () => getShoppingList(requireRepos()))
+
+  ipcMain.handle(IPC.SHOPPING_MARK_DONE, (_event, id: unknown) => {
+    if (!Number.isInteger(id)) {
+      throw new AppError(ErrorCodes.INVALID_ARGUMENT, 'id 必须是整数')
+    }
+    markShoppingDone(requireRepos(), id as number)
+  })
+
+  ipcMain.handle(IPC.LOGS_LIST, (_event, includeUndone: unknown) =>
+    getOperationLogs({ repos: requireRepos(), clock }, includeUndone === true)
+  )
+
+  ipcMain.handle(IPC.LOGS_HAS_UNDOABLE, () => hasUndoable(requireRepos()))
+
+  ipcMain.handle(IPC.SETTINGS_GET, () => getSettings(requireRepos().settings))
+
+  ipcMain.handle(IPC.SETTINGS_UPDATE, (_event, input: unknown) =>
+    wrap(() => {
+      const skin = readStringField(input, 'skin', '')
+      const fixedSeed = readStringField(input, 'fixedSeed', '')
+      updateSettings(requireRepos(), {
+        skin: typeof skin === 'string' && skin !== '' ? (skin as UpdateSettingsInput['skin']) : undefined,
+        fixedSeed: typeof fixedSeed === 'string' && fixedSeed !== '' ? fixedSeed : undefined
+      })
+      return null
+    })
+  )
+
+  ipcMain.handle(IPC.DEMO_RESET, () => wrap(() => {
+    resetDemoData(requireRepos())
+    return null
+  }))
 }
 
 function createWindow(): void {
@@ -184,7 +320,7 @@ app.whenReady().then(() => {
   databasePath = resolveDatabasePath()
   const result = initDatabase({ dbPath: databasePath, databaseDir })
   db = result.db
-  repos = createRepositories(db)
+  repos = createRepositories(db, systemClock, databaseDir)
 
   registerIpcHandlers(systemClock)
   createWindow()
