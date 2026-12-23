@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, Menu } from 'electron'
+import { spawn } from 'node:child_process'
+import { app, BrowserWindow, ipcMain, Menu, screen } from 'electron'
 import { initDatabase, type MealBoxDb } from '@infrastructure/db'
 import { createRepositories, systemClock } from '@infrastructure/createRepositories'
 import type { Clock, Repositories } from '@application/repositories'
@@ -27,6 +28,24 @@ import type {
   UpdateSettingsInput
 } from '@shared/types'
 import { loadEnvFile } from './env'
+
+// WSLg 下 Electron 默认走 XWayland，只拿到 1440x810 逻辑分辨率再被 2 倍拉伸导致界面发虚；
+// Ozone 平台在进入主进程 JS 前就已确定，必须在启动参数里带 --ozone-platform=wayland，
+// 因此检测到 Wayland 会话且尚未带该参数时，自动带参数重启自身一次
+const waylandFlag = '--ozone-platform=wayland'
+// 原生 Wayland 下 Chromium 会按 24*缩放倍率加载光标（200% 时为 48px），比 WSLg 自带光标大；
+// 统一按 16 加载，在 200% 缩放下得到与系统一致的 32px 光标
+const cursorSize = process.env.MEALBOX_CURSOR_SIZE?.trim() || '16'
+const waylandEnvApplied =
+  process.env.XCURSOR_SIZE === cursorSize && process.env.WAYLAND_CURSOR_SIZE === cursorSize
+const needWaylandRelaunch =
+  process.platform === 'linux' &&
+  Boolean(process.env.WAYLAND_DISPLAY) &&
+  (!process.argv.includes(waylandFlag) || !waylandEnvApplied) &&
+  process.env.MEALBOX_DISABLE_WAYLAND !== '1'
+
+// 原生 Wayland 下启用客户端窗口装饰，避免 WSLg 下窗口无法正常显示
+app.commandLine.appendSwitch('enable-features', 'WaylandWindowDecorations')
 
 // WSLg 下 Windows 显示缩放 > 100% 时，应用按 1 倍渲染再被拉伸会发虚；
 // 设置 MEALBOX_SCALE_FACTOR（如 2）让应用按对应倍率原生渲染（须在 app ready 前设置）
@@ -289,21 +308,50 @@ function registerIpcHandlers(clock: Clock): void {
     resetDemoData(requireRepos())
     return null
   }))
+
+  // 无边框窗口的自绘标题栏控制
+  ipcMain.handle(IPC.WINDOW_MINIMIZE, (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.minimize()
+  })
+
+  ipcMain.handle(IPC.WINDOW_TOGGLE_MAXIMIZE, (event): boolean => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window) return false
+    if (window.isFullScreen()) {
+      window.setFullScreen(false)
+      return false
+    }
+    if (window.isMaximized()) {
+      window.unmaximize()
+      return false
+    }
+    window.maximize()
+    return true
+  })
+
+  ipcMain.handle(IPC.WINDOW_CLOSE, (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.close()
+  })
+
+  ipcMain.handle(IPC.WINDOW_IS_MAXIMIZED, (event): boolean => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    return Boolean(window && (window.isMaximized() || window.isFullScreen()))
+  })
 }
 
 function createWindow(): void {
-  // WSLg Wayland 下默认菜单栏会被 server-side decorations 错位渲染（画到窗口外），
-  // 应用内已有完整操作入口，直接去掉菜单栏
+  // WSLg 下默认菜单栏会被错位渲染（画到窗口外），应用内已有完整操作入口，直接去掉菜单栏
   Menu.setApplicationMenu(null)
-  // WSLg 下 workArea 的单位口径不可靠（物理 / 逻辑像素不确定），
-  // 因此用固定适中尺寸：scale-factor=2 时为 2200x1400 物理像素，
-  // 在 2880x1620 屏幕上是正常悬浮窗而非满屏；用户可自由调整大小
+  // 使用适中尺寸的普通窗口（与全屏区分开），按屏幕可用区域做上限保护
+  const workArea = screen.getPrimaryDisplay().workAreaSize
+  const width = Math.min(1100, workArea.width)
+  const height = Math.min(700, workArea.height)
   const window = new BrowserWindow({
-    width: 1100,
-    height: 700,
-    minWidth: 900,
-    minHeight: 600,
-    center: true,
+    width,
+    height,
+    minWidth: Math.min(900, workArea.width),
+    minHeight: Math.min(600, workArea.height),
+    frame: false,
     show: false,
     title: `${APP_NAME}（MealBox）`,
     backgroundColor: '#fff7ec',
@@ -315,8 +363,79 @@ function createWindow(): void {
     }
   })
 
+  const notifyMaximized = (): void => {
+    if (!window.isDestroyed()) {
+      window.webContents.send(IPC.WINDOW_MAXIMIZED_CHANGED, window.isMaximized() || window.isFullScreen())
+    }
+  }
+  window.on('maximize', notifyMaximized)
+  window.on('unmaximize', notifyMaximized)
+  window.on('enter-full-screen', notifyMaximized)
+  window.on('leave-full-screen', notifyMaximized)
+
+  // WSLg 的 Wayland 合成器（Weston）在窗口失焦时若客户端只 ack 了 deactivated configure
+  // 却没有提交新帧，下一次激活配置会被判定为“状态没变”而不再下发，导致点其他软件再回来
+  // 界面收不到任何输入。失焦/聚焦时向渲染层发送活动状态触发真实视觉变化，并在稍后再强制
+  // 重绘几次，确保 deactivated 状态一定被提交，下一次激活就能正常下发。
+  let repaintTimers: ReturnType<typeof setTimeout>[] = []
+  const scheduleRepaint = (delays: number[]): void => {
+    for (const delay of delays) {
+      const timer = setTimeout(() => {
+        if (window.isDestroyed()) return
+        window.webContents.invalidate()
+      }, delay)
+      repaintTimers.push(timer)
+    }
+  }
+  const clearRepaintTimers = (): void => {
+    for (const timer of repaintTimers) clearTimeout(timer)
+    repaintTimers = []
+  }
+  const sendWindowActivity = (active: boolean): void => {
+    if (window.isDestroyed()) return
+    window.webContents.send(IPC.WINDOW_ACTIVITY_CHANGED, active)
+  }
+  window.on('focus', () => {
+    // WSLg Wayland 下通过 Electron minimize() 最小化后，经任务栏/Alt+Tab 恢复时
+    // 合成器不会把窗口重新激活，Electron 内部仍停留在 minimized 状态导致整个界面收不到输入；
+    // 重新聚焦时若仍标记为最小化，主动 restore() 一次以恢复输入状态
+    if (!window.isDestroyed() && window.isMinimized()) {
+      window.restore()
+    }
+    sendWindowActivity(true)
+    scheduleRepaint([0, 100, 300])
+  })
+  window.on('blur', () => {
+    sendWindowActivity(false)
+    scheduleRepaint([0, 150, 500])
+  })
+  window.on('minimize', () => {
+    sendWindowActivity(false)
+    scheduleRepaint([0, 150, 500])
+  })
+  window.on('restore', () => {
+    if (!window.isDestroyed() && window.isMinimized()) {
+      window.restore()
+    }
+    sendWindowActivity(true)
+    scheduleRepaint([0, 100, 300])
+  })
+  window.on('show', () => {
+    if (!window.isDestroyed() && window.isMinimized()) {
+      window.restore()
+    }
+    sendWindowActivity(true)
+  })
+  window.on('closed', clearRepaintTimers)
+
   window.once('ready-to-show', () => {
     window.show()
+  })
+  // 原生 Wayland 下 ready-to-show 偶发不触发，页面加载完成后兜底显示
+  window.webContents.once('did-finish-load', () => {
+    setTimeout(() => {
+      if (!window.isDestroyed() && !window.isVisible()) window.show()
+    }, 150)
   })
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']
@@ -328,6 +447,21 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  if (needWaylandRelaunch) {
+    const child = spawn(process.execPath, [waylandFlag, ...process.argv.slice(1)], {
+      detached: true,
+      stdio: 'ignore',
+      env: {
+        ...process.env,
+        XCURSOR_SIZE: cursorSize,
+        WAYLAND_CURSOR_SIZE: cursorSize
+      }
+    })
+    child.unref()
+    app.exit(0)
+    return
+  }
+
   const appPath = app.getAppPath()
   loadEnvFile(appPath)
   const databaseDir = join(appPath, 'database')

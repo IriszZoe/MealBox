@@ -41,7 +41,13 @@ export const IPC = {
   LOGS_HAS_UNDOABLE: 'logs:hasUndoable',
   SETTINGS_GET: 'settings:get',
   SETTINGS_UPDATE: 'settings:update',
-  DEMO_RESET: 'demo:reset'
+  DEMO_RESET: 'demo:reset',
+  WINDOW_MINIMIZE: 'window:minimize',
+  WINDOW_TOGGLE_MAXIMIZE: 'window:toggleMaximize',
+  WINDOW_CLOSE: 'window:close',
+  WINDOW_IS_MAXIMIZED: 'window:isMaximized',
+  WINDOW_MAXIMIZED_CHANGED: 'window:maximizedChanged',
+  WINDOW_ACTIVITY_CHANGED: 'window:activityChanged'
 } as const
 
 /**
@@ -69,4 +75,10 @@ export interface MealBoxApi {
   getSettings(): Promise<Settings>
   updateSettings(input: UpdateSettingsInput): Promise<IpcResult<null>>
   resetDemoData(): Promise<IpcResult<null>>
+  minimizeWindow(): Promise<void>
+  toggleMaximizeWindow(): Promise<boolean>
+  closeWindow(): Promise<void>
+  isWindowMaximized(): Promise<boolean>
+  onWindowMaximizedChange(callback: (maximized: boolean) => void): () => void
+  onWindowActivityChange(callback: (active: boolean) => void): () => void
 }

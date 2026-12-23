@@ -25,9 +25,73 @@ body {
   --text: #4a2f1b;
   --text-muted: #8a6a4f;
   display: flex;
+  flex-direction: column;
   height: 100%;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
+}
+
+.window-bar {
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 14px;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--border);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.window-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.window-controls {
+  display: flex;
+  height: 100%;
+  -webkit-app-region: no-drag;
+  transition: opacity 0.25s ease;
+}
+
+.app[data-window-active='false'] .window-controls {
+  opacity: 0.45;
+}
+
+.window-control {
+  width: 44px;
+  height: 100%;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.window-control:hover {
+  background: var(--accent-soft);
+}
+
+.window-control-close:hover {
+  background: #e5484d;
+  color: #fff;
+}
+
+.app-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 
 .app[data-skin='fresh_table'] {

@@ -8,10 +8,13 @@ let electronApp: Awaited<ReturnType<typeof electron.launch>>
 
 test.beforeAll(async () => {
   tempDir = mkdtempSync(join(tmpdir(), 'mealbox-e2e-'))
+  const cursorSize = process.env.MEALBOX_CURSOR_SIZE?.trim() || '16'
   electronApp = await electron.launch({
-    args: ['.'],
+    args: [...(process.env.WAYLAND_DISPLAY ? ['--ozone-platform=wayland'] : []), '.'],
     env: {
       ...process.env,
+      XCURSOR_SIZE: cursorSize,
+      WAYLAND_CURSOR_SIZE: cursorSize,
       MEALBOX_DB_PATH: join(tempDir, 'e2e.db')
     }
   })

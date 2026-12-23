@@ -20,7 +20,25 @@ const api: MealBoxApi = {
   hasUndoable: () => ipcRenderer.invoke(IPC.LOGS_HAS_UNDOABLE),
   getSettings: () => ipcRenderer.invoke(IPC.SETTINGS_GET),
   updateSettings: (input) => ipcRenderer.invoke(IPC.SETTINGS_UPDATE, input),
-  resetDemoData: () => ipcRenderer.invoke(IPC.DEMO_RESET)
+  resetDemoData: () => ipcRenderer.invoke(IPC.DEMO_RESET),
+  minimizeWindow: () => ipcRenderer.invoke(IPC.WINDOW_MINIMIZE),
+  toggleMaximizeWindow: () => ipcRenderer.invoke(IPC.WINDOW_TOGGLE_MAXIMIZE),
+  closeWindow: () => ipcRenderer.invoke(IPC.WINDOW_CLOSE),
+  isWindowMaximized: () => ipcRenderer.invoke(IPC.WINDOW_IS_MAXIMIZED),
+  onWindowMaximizedChange: (callback) => {
+    const listener = (_event: unknown, maximized: boolean): void => callback(maximized)
+    ipcRenderer.on(IPC.WINDOW_MAXIMIZED_CHANGED, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC.WINDOW_MAXIMIZED_CHANGED, listener)
+    }
+  },
+  onWindowActivityChange: (callback) => {
+    const listener = (_event: unknown, active: boolean): void => callback(active)
+    ipcRenderer.on(IPC.WINDOW_ACTIVITY_CHANGED, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC.WINDOW_ACTIVITY_CHANGED, listener)
+    }
+  }
 }
 
 contextBridge.exposeInMainWorld('mealbox', api)

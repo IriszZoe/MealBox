@@ -27,6 +27,8 @@ function App(): React.JSX.Element {
   const [toast, setToast] = useState<string | null>(null)
   const [undoing, setUndoing] = useState(false)
   const [canUndo, setCanUndo] = useState(false)
+  const [maximized, setMaximized] = useState(false)
+  const [windowActive, setWindowActive] = useState(true)
   const toastTimer = useRef<number | null>(null)
 
   const showToast = useCallback((message: string) => {
@@ -84,50 +86,152 @@ function App(): React.JSX.Element {
     }
   }, [])
 
+  useEffect(() => {
+    let disposed = false
+    window.mealbox
+      .isWindowMaximized()
+      .then((value) => {
+        if (!disposed) setMaximized(value)
+      })
+      .catch(() => {
+        // 查询失败保留默认状态
+      })
+    const off = window.mealbox.onWindowMaximizedChange((value) => setMaximized(value))
+    const offActivity = window.mealbox.onWindowActivityChange((value) => setWindowActive(value))
+    const onBlur = (): void => setWindowActive(false)
+    const onFocus = (): void => setWindowActive(true)
+    window.addEventListener('blur', onBlur)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      disposed = true
+      off()
+      offActivity()
+      window.removeEventListener('blur', onBlur)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [])
+
+  const minimizeWindow = useCallback(() => {
+    void window.mealbox.minimizeWindow()
+  }, [])
+
+  const toggleMaximizeWindow = useCallback(async () => {
+    try {
+      setMaximized(await window.mealbox.toggleMaximizeWindow())
+    } catch {
+      // 切换失败保留当前状态
+    }
+  }, [])
+
+  const closeWindow = useCallback(() => {
+    void window.mealbox.closeWindow()
+  }, [])
+
   const skinName = SKINS.find((item) => item.id === skin)?.name ?? '暖阳厨房'
 
   return (
-    <div className="app" data-skin={skin}>
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-logo">🍽️</span>
-          <span className="brand-name">{APP_NAME}</span>
+    <div className="app" data-skin={skin} data-window-active={windowActive}>
+      <div className="window-bar" onDoubleClick={() => void toggleMaximizeWindow()}>
+        <span className="window-title">{APP_NAME}（MealBox）</span>
+        <div className="window-controls">
+          <button
+            type="button"
+            className="window-control"
+            aria-label="最小化"
+            title="最小化"
+            onClick={minimizeWindow}
+          >
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+              <path d="M1 5h8" stroke="currentColor" strokeWidth="1.2" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="window-control"
+            aria-label={maximized ? '还原' : '最大化'}
+            title={maximized ? '还原' : '最大化'}
+            onClick={() => void toggleMaximizeWindow()}
+          >
+            {maximized ? (
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <path d="M3 3V1h6v6H7" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                <rect
+                  x="1"
+                  y="3"
+                  width="6"
+                  height="6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                />
+              </svg>
+            ) : (
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <rect
+                  x="1.5"
+                  y="1.5"
+                  width="7"
+                  height="7"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                />
+              </svg>
+            )}
+          </button>
+          <button
+            type="button"
+            className="window-control window-control-close"
+            aria-label="关闭"
+            title="关闭"
+            onClick={closeWindow}
+          >
+            <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+              <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" stroke="currentColor" strokeWidth="1.2" />
+            </svg>
+          </button>
         </div>
-        <nav className="nav">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`nav-item${page === item.id ? ' active' : ''}`}
-              onClick={() => setPage(item.id)}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
-      </aside>
+      </div>
+      <div className="app-body">
+        <aside className="sidebar">
+          <div className="brand">
+            <span className="brand-logo">🍽️</span>
+            <span className="brand-name">{APP_NAME}</span>
+          </div>
+          <nav className="nav">
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`nav-item${page === item.id ? ' active' : ''}`}
+                onClick={() => setPage(item.id)}
+              >
+                <span className="nav-icon">{item.icon}</span>
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        </aside>
 
-      <div className="main">
-        <header className="topbar">
-          <div className="topbar-title">
-            <h1>{info?.name ?? APP_NAME}</h1>
-            <p>{info?.slogan ?? APP_SLOGAN}</p>
-          </div>
-          <div className="topbar-actions">
-            <span className="skin-badge">DPR {window.devicePixelRatio}</span>
-            <span className="skin-badge">皮肤：{skinName}</span>
-            <button
-              type="button"
-              className="undo-button"
-              disabled={undoing || !canUndo}
-              title={canUndo ? '撤销最近一次消耗 / 损耗' : '没有可撤销的操作'}
-              onClick={() => void undoLast()}
-            >
-              {undoing ? '撤销中…' : '撤销最近一次'}
-            </button>
-          </div>
-        </header>
+        <div className="main">
+          <header className="topbar">
+            <div className="topbar-title">
+              <h1>{info?.name ?? APP_NAME}</h1>
+              <p>{info?.slogan ?? APP_SLOGAN}</p>
+            </div>
+            <div className="topbar-actions">
+              <span className="skin-badge">皮肤：{skinName}</span>
+              <button
+                type="button"
+                className="undo-button"
+                disabled={undoing || !canUndo}
+                title={canUndo ? '撤销最近一次消耗 / 损耗' : '没有可撤销的操作'}
+                onClick={() => void undoLast()}
+              >
+                {undoing ? '撤销中…' : '撤销最近一次'}
+              </button>
+            </div>
+          </header>
 
         {toast !== null && (
           <div className="toast" role="status">
@@ -149,6 +253,7 @@ function App(): React.JSX.Element {
             />
           )}
         </main>
+      </div>
       </div>
     </div>
   )
