@@ -28,13 +28,19 @@ function parseSceneTags(raw: string | null): string[] {
   return []
 }
 
+// SQLite 字符串不会把字面量 "\n" 解析成换行，兼容旧库与外部导入数据时统一转换
+function normalizeStepsText(raw: string | null): string | null {
+  if (raw === null) return null
+  return raw.replace(/\\n/g, '\n')
+}
+
 function toDomainCombo(row: ComboRow, items: ComboItemRow[]): DomainCombo {
   return {
     id: row.id,
     name: row.name,
     type: row.type,
     sceneTags: parseSceneTags(row.scene_tags),
-    stepsText: row.steps_text,
+    stepsText: normalizeStepsText(row.steps_text),
     items: items.map((item) => ({ itemId: item.item_id, requiredQty: item.required_qty }))
   }
 }

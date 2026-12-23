@@ -112,6 +112,8 @@ describe('combo repository', () => {
     expect(tomatoEgg?.name).toBe('番茄炒蛋')
     expect(tomatoEgg?.sceneTags).toEqual(['随便', '待客', '加班'])
     expect(tomatoEgg?.stepsText).toContain('番茄切块')
+    expect(tomatoEgg?.stepsText).toContain('\n')
+    expect(tomatoEgg?.stepsText).not.toContain('\\n')
     expect(tomatoEgg?.items).toEqual([
       { itemId: 2, requiredQty: 2 },
       { itemId: 3, requiredQty: 2 }
