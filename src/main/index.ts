@@ -28,6 +28,13 @@ import type {
 } from '@shared/types'
 import { loadEnvFile } from './env'
 
+// WSLg 下 Windows 显示缩放 > 100% 时，应用按 1 倍渲染再被拉伸会发虚；
+// 设置 MEALBOX_SCALE_FACTOR（如 2）让应用按对应倍率原生渲染（须在 app ready 前设置）
+const scaleEnv = process.env.MEALBOX_SCALE_FACTOR
+if (scaleEnv && /^\d+(\.\d+)?$/.test(scaleEnv.trim()) && Number(scaleEnv) >= 1) {
+  app.commandLine.appendSwitch('force-device-scale-factor', scaleEnv.trim())
+}
+
 let db: MealBoxDb | null = null
 let repos: Repositories | null = null
 let databasePath = ''
