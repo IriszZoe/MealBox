@@ -115,6 +115,7 @@ function App(): React.JSX.Element {
             <p>{info?.slogan ?? APP_SLOGAN}</p>
           </div>
           <div className="topbar-actions">
+            <span className="skin-badge">DPR {window.devicePixelRatio}</span>
             <span className="skin-badge">皮肤：{skinName}</span>
             <button
               type="button"

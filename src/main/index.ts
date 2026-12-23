@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu } from 'electron'
 import { initDatabase, type MealBoxDb } from '@infrastructure/db'
 import { createRepositories, systemClock } from '@infrastructure/createRepositories'
 import type { Clock, Repositories } from '@application/repositories'
@@ -292,6 +292,9 @@ function registerIpcHandlers(clock: Clock): void {
 }
 
 function createWindow(): void {
+  // WSLg Wayland 下默认菜单栏会被 server-side decorations 错位渲染（画到窗口外），
+  // 应用内已有完整操作入口，直接去掉菜单栏
+  Menu.setApplicationMenu(null)
   // WSLg 下 workArea 的单位口径不可靠（物理 / 逻辑像素不确定），
   // 因此用固定适中尺寸：scale-factor=2 时为 2200x1400 物理像素，
   // 在 2880x1620 屏幕上是正常悬浮窗而非满屏；用户可自由调整大小
