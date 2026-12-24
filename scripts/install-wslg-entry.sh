@@ -23,6 +23,18 @@ fi
 DESKTOP_DIR="/usr/share/applications"
 mkdir -p "$DESKTOP_DIR"
 
+for size in 16 32 48 64 128 256 512; do
+  src="$ROOT/build/icons/${size}x${size}.png"
+  [ -f "$src" ] || continue
+  install -Dm644 "$src" "/usr/share/icons/hicolor/${size}x${size}/apps/mealbox.png"
+done
+install -Dm644 "$ROOT/build/icon.png" "/usr/share/pixmaps/mealbox.png"
+
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
+
+# 图标就绪后再写桌面入口，避免 WSLg 首次扫描时只看到入口、找不到图标
 cat > "$DESKTOP_DIR/mealbox.desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -39,16 +51,6 @@ StartupWMClass=mealbox
 EOF
 chmod 644 "$DESKTOP_DIR/mealbox.desktop"
 
-for size in 16 32 48 64 128 256 512; do
-  src="$ROOT/build/icons/${size}x${size}.png"
-  [ -f "$src" ] || continue
-  install -Dm644 "$src" "/usr/share/icons/hicolor/${size}x${size}/apps/mealbox.png"
-done
-install -Dm644 "$ROOT/build/icon.png" "/usr/share/pixmaps/mealbox.png"
-
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-  gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
-fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
 fi
