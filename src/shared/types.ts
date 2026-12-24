@@ -291,6 +291,51 @@ export interface UndoPreview {
   summary: string
 }
 
+export type StatsRange = 7 | 30
+
+export interface StatsOverview {
+  mealCount: number
+  snackCount: number
+  fruitCount: number
+  wasteCount: number
+  restockCount: number
+  totalCalories: number
+  dailyAverageCalories: number
+}
+
+export interface StatsTopCombo {
+  comboId: number
+  name: string
+  count: number
+}
+
+export interface StatsTopItem {
+  itemId: number
+  name: string
+  quantity: number
+}
+
+export interface StatsWaste {
+  count: number
+  quantity: number
+  reasons: Array<{ reason: string; count: number }>
+}
+
+export interface StatsDailyPoint {
+  date: string
+  calories: number
+}
+
+export interface StatsView {
+  days: StatsRange
+  overview: StatsOverview
+  topCombos: StatsTopCombo[]
+  topConsumedItems: StatsTopItem[]
+  waste: StatsWaste
+  scenes: Array<{ scene: string; count: number }>
+  daily: StatsDailyPoint[]
+}
+
 export interface UpdateSettingsInput {
   skin?: SkinId
   fixedSeed?: string

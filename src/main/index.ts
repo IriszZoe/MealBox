@@ -21,6 +21,7 @@ import {
   addMissingToShopping
 } from '@application/shopping'
 import { getOperationLogs, getUndoPreview } from '@application/logs'
+import { getStats } from '@application/stats'
 import { updateSettings } from '@application/updateSettings'
 import { resetDemoData } from '@application/resetDemoData'
 import { AppError, ErrorCodes, friendlyMessage } from '@shared/errors'
@@ -346,6 +347,10 @@ function registerIpcHandlers(clock: Clock): void {
   )
 
   ipcMain.handle(IPC.LOGS_UNDO_PREVIEW, () => getUndoPreview(requireRepos()))
+
+  ipcMain.handle(IPC.STATS_GET, (_event, days: unknown) =>
+    getStats({ repos: requireRepos(), clock }, { days: days === 30 ? 30 : 7 })
+  )
 
   ipcMain.handle(IPC.SETTINGS_GET, () => getSettings(requireRepos().settings))
 

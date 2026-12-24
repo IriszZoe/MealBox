@@ -22,6 +22,7 @@ const api: MealBoxApi = {
   addMissingToShopping: (comboId) => ipcRenderer.invoke(IPC.SHOPPING_ADD_MISSING, comboId),
   getOperationLogs: (includeUndone) => ipcRenderer.invoke(IPC.LOGS_LIST, includeUndone),
   getUndoPreview: () => ipcRenderer.invoke(IPC.LOGS_UNDO_PREVIEW),
+  getStats: (days) => ipcRenderer.invoke(IPC.STATS_GET, days),
   getSettings: () => ipcRenderer.invoke(IPC.SETTINGS_GET),
   updateSettings: (input) => ipcRenderer.invoke(IPC.SETTINGS_UPDATE, input),
   resetDemoData: () => ipcRenderer.invoke(IPC.DEMO_RESET),

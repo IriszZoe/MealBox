@@ -17,6 +17,7 @@ import type {
   RecommendSnackResponse,
   RestockResult,
   ShoppingListResponse,
+  StatsView,
   UndoPreview,
   UndoResult,
   UpdateSettingsInput,
@@ -48,6 +49,7 @@ export const IPC = {
   SHOPPING_ADD_MISSING: 'shopping:addMissing',
   LOGS_LIST: 'logs:list',
   LOGS_UNDO_PREVIEW: 'logs:undoPreview',
+  STATS_GET: 'stats:get',
   SETTINGS_GET: 'settings:get',
   SETTINGS_UPDATE: 'settings:update',
   DEMO_RESET: 'demo:reset',
@@ -85,6 +87,7 @@ export interface MealBoxApi {
   addMissingToShopping(comboId: number): Promise<IpcResult<AddMissingToShoppingResult>>
   getOperationLogs(includeUndone: boolean): Promise<OperationLogView[]>
   getUndoPreview(): Promise<UndoPreview | null>
+  getStats(days?: number): Promise<StatsView>
   getSettings(): Promise<Settings>
   updateSettings(input: UpdateSettingsInput): Promise<IpcResult<null>>
   resetDemoData(): Promise<IpcResult<null>>

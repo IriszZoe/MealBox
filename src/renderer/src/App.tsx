@@ -7,8 +7,9 @@ import { InventoryPage } from './pages/InventoryPage'
 import { ShoppingPage } from './pages/ShoppingPage'
 import { LogsPage } from './pages/LogsPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { StatsPage } from './pages/StatsPage'
 
-type PageId = 'meal' | 'fruit' | 'inventory' | 'shopping' | 'logs' | 'settings'
+type PageId = 'meal' | 'fruit' | 'inventory' | 'shopping' | 'logs' | 'stats' | 'settings'
 
 const NAV_ITEMS: { id: PageId; label: string; icon: string }[] = [
   { id: 'meal', label: '正餐盲盒', icon: '🍱' },
@@ -16,6 +17,7 @@ const NAV_ITEMS: { id: PageId; label: string; icon: string }[] = [
   { id: 'inventory', label: '库存管理', icon: '🧺' },
   { id: 'shopping', label: '补货清单', icon: '🛒' },
   { id: 'logs', label: '操作记录', icon: '📜' },
+  { id: 'stats', label: '统计', icon: '📊' },
   { id: 'settings', label: '设置', icon: '⚙️' }
 ]
 
@@ -368,6 +370,7 @@ function App(): React.JSX.Element {
             />
           )}
           {page === 'logs' && <LogsPage refreshToken={dataVersion} />}
+          {page === 'stats' && <StatsPage refreshToken={dataVersion} />}
           {page === 'settings' && (
             <SettingsPage
               showToast={showToast}
