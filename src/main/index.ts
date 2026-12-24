@@ -36,8 +36,17 @@ const waylandFlag = '--ozone-platform=wayland'
 // 原生 Wayland 下 Chromium 会按 24*缩放倍率加载光标（200% 时为 48px），比 WSLg 自带光标大；
 // 统一按 16 加载，在 200% 缩放下得到与系统一致的 32px 光标
 const cursorSize = process.env.MEALBOX_CURSOR_SIZE?.trim() || '16'
+// 应用自带暖色光标主题（build/cursors/mealbox），通过 XCURSOR_THEME / XCURSOR_PATH 让 Chromium 加载
+const cursorTheme = 'mealbox'
+const cursorThemeRoot = app.isPackaged
+  ? join(process.resourcesPath, 'cursors')
+  : join(app.getAppPath(), 'build', 'cursors')
+const cursorThemePath = `${cursorThemeRoot}:/usr/share/icons:/usr/share/pixmaps`
 const waylandEnvApplied =
-  process.env.XCURSOR_SIZE === cursorSize && process.env.WAYLAND_CURSOR_SIZE === cursorSize
+  process.env.XCURSOR_SIZE === cursorSize &&
+  process.env.WAYLAND_CURSOR_SIZE === cursorSize &&
+  process.env.XCURSOR_THEME === cursorTheme &&
+  process.env.XCURSOR_PATH === cursorThemePath
 const needWaylandRelaunch =
   process.platform === 'linux' &&
   Boolean(process.env.WAYLAND_DISPLAY) &&
@@ -500,7 +509,9 @@ async function relaunchWithWayland(): Promise<boolean> {
       env: {
         ...process.env,
         XCURSOR_SIZE: cursorSize,
-        WAYLAND_CURSOR_SIZE: cursorSize
+        WAYLAND_CURSOR_SIZE: cursorSize,
+        XCURSOR_THEME: cursorTheme,
+        XCURSOR_PATH: cursorThemePath
       }
     })
     // 启动失败时 spawn 会异步触发 error，需挂监听避免未捕获异常
