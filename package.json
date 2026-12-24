@@ -41,6 +41,8 @@
   "build": {
     "appId": "com.mealbox.app",
     "productName": "MealBox",
+    "electronDist": "node_modules/electron/dist",
+    "npmRebuild": false,
     "directories": {
       "output": "release"
     },
