@@ -32,7 +32,7 @@
 
 **Q7：WSLg 下窗口为什么有这么多特殊处理？有哪些环境变量？**
 
-WSLg 默认 XWayland 只暴露 1440×810 逻辑分辨率再被 2 倍拉伸导致发虚；原生 Wayland 下系统标题栏只显示关闭按钮且是一条带 × 的白条，光标按 24×缩放倍率过大，Weston 在失焦 / 最小化恢复时还有 configure 不提交导致无输入的问题。处理方式（详见 `docs/decisions.md` 1.16 与 `src/main/index.ts`）：检测到 `WAYLAND_DISPLAY` 且未带 `--ozone-platform=wayland` 时带参数重启自身一次；无边框窗口 + 自绘标题栏（最小化 / 最大化还原 / 关闭）；失焦 / 聚焦 / 最小化切换活动状态并多点 `invalidate()` 强制提交帧；恢复时若仍标记最小化则 `restore()`。光标使用应用内置的 `mealbox` 暖色主题（奶油白箭头 / 暖橙手型 / 深棕描边，`scripts/build-cursors.py` 从 Adwaita 形状重新上色生成 `build/cursors/mealbox/`），主进程通过 `XCURSOR_THEME` 与 `XCURSOR_PATH` 加载，无需系统级安装。环境变量：`MEALBOX_DISABLE_WAYLAND=1` 禁用重启、`MEALBOX_SCALE_FACTOR` 指定缩放倍率、`MEALBOX_CURSOR_SIZE`（默认 16）控制光标大小、`MEALBOX_DB_PATH` / `DB_PATH` 指定数据库。`docs/review.md` 记录了原生 Wayland 下 `maximize()` / 最小化的实测结果。
+WSLg 默认 XWayland 只暴露 1440×810 逻辑分辨率再被 2 倍拉伸导致发虚；原生 Wayland 下系统标题栏只显示关闭按钮且是一条带 × 的白条，光标按 24×缩放倍率过大，Weston 在失焦 / 最小化恢复时还有 configure 不提交导致无输入的问题。处理方式（详见 `docs/decisions.md` 1.16 与 `src/main/index.ts`）：检测到 `WAYLAND_DISPLAY` 且未带 `--ozone-platform=wayland` 时带参数重启自身一次；无边框窗口 + 自绘标题栏（最小化 / 最大化还原 / 关闭）；失焦 / 聚焦 / 最小化切换活动状态并多点 `invalidate()` 强制提交帧；恢复时若仍标记最小化则 `restore()`。光标使用应用内置的 `mealbox` 暖色主题（奶油白箭头 / 手型 / 文本 + 深棕描边、暖红禁止光标，`scripts/build-cursors.py` 从 Adwaita 形状重新上色生成 `build/cursors/mealbox/`），主进程通过 `XCURSOR_THEME` 与 `XCURSOR_PATH` 加载，无需系统级安装。环境变量：`MEALBOX_DISABLE_WAYLAND=1` 禁用重启、`MEALBOX_SCALE_FACTOR` 指定缩放倍率、`MEALBOX_CURSOR_SIZE`（默认 12）控制光标大小、`MEALBOX_DB_PATH` / `DB_PATH` 指定数据库。`docs/review.md` 记录了原生 Wayland 下 `maximize()` / 最小化的实测结果。
 
 ## 三、架构与数据
 

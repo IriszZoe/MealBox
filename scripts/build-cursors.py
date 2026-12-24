@@ -3,7 +3,7 @@
 
 - 输入：/usr/share/icons/Adwaita/cursors（Xcursor 二进制）
 - 输出：build/cursors/mealbox/{index.theme,cursors/*}
-- 颜色：默认/文本/缩放等用奶油白填充 + 深棕描边；手型/抓取用暖橙填充；
+- 颜色：默认 / 手型 / 文本 / 缩放等统一用奶油白填充 + 深棕描边（在各皮肤下都协调）；
   禁止类用暖红描边；动画光标 wait/progress 只保留第一帧（避免 9MB 体积，且静态即可）
 - 仅用 Python 标准库；生成结果提交到仓库，运行时不需要系统依赖。
 """
@@ -17,19 +17,15 @@ THEME = 'mealbox'
 OUT_CURSORS = os.path.join(OUT_ROOT, THEME, 'cursors')
 
 CREAM = (0xFF, 0xF7, 0xEC)
-ORANGE = (0xF2, 0xA6, 0x5A)
 DANGER_FILL = (0xFF, 0xD3, 0xC8)
 BROWN = (0x4A, 0x2F, 0x1B)
 DANGER_OUTLINE = (0xA3, 0x3A, 0x3A)
 
-ORANGE_CURSORS = {'pointer', 'grab', 'grabbing'}
 DANGER_CURSORS = {'not-allowed', 'no-drop'}
 ANIMATED_THIN = {'wait', 'progress'}
 
 
 def scheme_for(name):
-    if name in ORANGE_CURSORS:
-        return ORANGE, BROWN
     if name in DANGER_CURSORS:
         return DANGER_FILL, DANGER_OUTLINE
     return CREAM, BROWN
