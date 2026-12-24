@@ -28,6 +28,7 @@ export function MealPage({
   const [snackShownIds, setSnackShownIds] = useState<number[]>([])
   const [confirming, setConfirming] = useState(false)
   const [confirmingSnack, setConfirmingSnack] = useState(false)
+  const [addingId, setAddingId] = useState<number | null>(null)
 
   const fetchRecommend = useCallback(async (input: RecommendMealInput, shown: number[]) => {
     setLoading(true)
@@ -147,6 +148,31 @@ export function MealPage({
       setConfirmingSnack(false)
     }
   }, [closeEgg, confirmingSnack, onDataChanged, showToast, snack])
+
+  const addMissingToShopping = useCallback(
+    async (comboId: number) => {
+      if (addingId !== null) return
+      setAddingId(comboId)
+      try {
+        const res = await window.mealbox.addMissingToShopping(comboId)
+        if (!res.ok) {
+          showToast(res.message)
+          return
+        }
+        showToast(
+          res.data.added.length > 0
+            ? `已加入补货清单（${res.data.added.length} 项）`
+            : '这道菜现在不缺料了'
+        )
+        onDataChanged()
+      } catch {
+        showToast('加入补货清单失败，请稍后再试')
+      } finally {
+        setAddingId(null)
+      }
+    },
+    [addingId, onDataChanged, showToast]
+  )
 
   return (
     <div className="meal-page">
@@ -299,9 +325,15 @@ export function MealPage({
                     </span>
                   ))}
                 </span>
-                <button type="button" disabled title="加入补货清单将在下一课时实现">
-                  加入补货清单
-                </button>
+                {entry.missing.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={addingId !== null}
+                    onClick={() => void addMissingToShopping(entry.comboId)}
+                  >
+                    {addingId === entry.comboId ? '加入中…' : '加入补货清单'}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

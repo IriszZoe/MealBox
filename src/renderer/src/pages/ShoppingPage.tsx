@@ -3,10 +3,12 @@ import type { ShoppingItem } from '@shared/types'
 
 export function ShoppingPage({
   showToast,
-  onDataChanged
+  onDataChanged,
+  refreshToken = 0
 }: {
   showToast: (message: string) => void
   onDataChanged: () => void
+  refreshToken?: number
 }): React.JSX.Element {
   const [tab, setTab] = useState<'pending' | 'done'>('pending')
   const [pending, setPending] = useState<ShoppingItem[]>([])
@@ -27,7 +29,7 @@ export function ShoppingPage({
 
   useEffect(() => {
     void reload()
-  }, [reload])
+  }, [reload, refreshToken])
 
   const markDone = useCallback(
     async (id: number) => {

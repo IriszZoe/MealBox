@@ -16,6 +16,7 @@ const api: MealBoxApi = {
   toggleFavorite: (itemId) => ipcRenderer.invoke(IPC.FAVORITE_TOGGLE, itemId),
   getShoppingList: () => ipcRenderer.invoke(IPC.SHOPPING_LIST),
   markShoppingDone: (id) => ipcRenderer.invoke(IPC.SHOPPING_MARK_DONE, id),
+  addMissingToShopping: (comboId) => ipcRenderer.invoke(IPC.SHOPPING_ADD_MISSING, comboId),
   getOperationLogs: (includeUndone) => ipcRenderer.invoke(IPC.LOGS_LIST, includeUndone),
   hasUndoable: () => ipcRenderer.invoke(IPC.LOGS_HAS_UNDOABLE),
   getSettings: () => ipcRenderer.invoke(IPC.SETTINGS_GET),

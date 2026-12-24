@@ -14,22 +14,31 @@ function formatTime(iso: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-export function LogsPage(): React.JSX.Element {
+export function LogsPage({ refreshToken = 0 }: { refreshToken?: number }): React.JSX.Element {
   const [logs, setLogs] = useState<OperationLogView[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // refreshToken 变化（顶栏撤销成功）时重新拉取，保证当前页的“可撤销 / 已撤销”状态同步（需求 5.5）
   useEffect(() => {
+    let cancelled = false
     void (async () => {
       try {
-        setLogs(await window.mealbox.getOperationLogs(true))
+        const data = await window.mealbox.getOperationLogs(true)
+        if (!cancelled) {
+          setLogs(data)
+          setError(null)
+        }
       } catch {
-        setError('操作记录加载失败，请稍后再试')
+        if (!cancelled) setError('操作记录加载失败，请稍后再试')
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     })()
-  }, [])
+    return () => {
+      cancelled = true
+    }
+  }, [refreshToken])
 
   if (loading) return <p className="placeholder">加载中…</p>
   if (error !== null) return <p className="hint-bar error">{error}</p>

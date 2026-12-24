@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ITEM_CATEGORIES } from '@shared/constants'
+import { ITEM_CATEGORIES, SCENES } from '@shared/constants'
 import type { InventoryRowView, UpsertItemInput } from '@shared/types'
 import { WasteDialog } from '../components/WasteDialog'
 
@@ -24,10 +24,12 @@ function formatQty(qty: number): string {
 
 export function InventoryPage({
   showToast,
-  onDataChanged
+  onDataChanged,
+  refreshToken = 0
 }: {
   showToast: (message: string) => void
   onDataChanged: () => void
+  refreshToken?: number
 }): React.JSX.Element {
   const [category, setCategory] = useState<(typeof ITEM_CATEGORIES)[number]>('ingredient')
   const [rows, setRows] = useState<InventoryRowView[]>([])
@@ -47,7 +49,7 @@ export function InventoryPage({
 
   useEffect(() => {
     void reload()
-  }, [reload])
+  }, [reload, refreshToken])
 
   const toggleFavorite = useCallback(
     async (row: InventoryRowView) => {
@@ -259,6 +261,28 @@ function ItemForm({
             ))}
           </select>
         </label>
+        <div className="form-row">
+          <span>场景标签</span>
+          <div className="scene-row form-scene-tags">
+            {SCENES.filter((scene) => scene !== '随便').map((scene) => (
+              <button
+                key={scene}
+                type="button"
+                className={`scene-chip${form.sceneTags.includes(scene) ? ' active' : ''}`}
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    sceneTags: form.sceneTags.includes(scene)
+                      ? form.sceneTags.filter((tag) => tag !== scene)
+                      : [...form.sceneTags, scene]
+                  })
+                }
+              >
+                {scene}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="form-row">
           <span>图标</span>
           <input

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import type { FruitPickView, PickFruitResponse } from '@shared/types'
+import type { FruitPickView, InventoryRowView, PickFruitResponse } from '@shared/types'
+import { WasteDialog } from '../components/WasteDialog'
 
 export function FruitPage({
   showToast,
@@ -12,6 +13,8 @@ export function FruitPage({
   const [shownIds, setShownIds] = useState<number[]>([])
   const [response, setResponse] = useState<PickFruitResponse | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [openingWaste, setOpeningWaste] = useState(false)
+  const [wasteTarget, setWasteTarget] = useState<InventoryRowView | null>(null)
 
   const fetchPick = useCallback(
     async (excludedItemIds: number[], shown: number[]) => {
@@ -59,6 +62,26 @@ export function FruitPage({
       setConfirming(false)
     }
   }, [confirming, fetchPick, onDataChanged, response, showToast, shownIds])
+
+  // 需求 5.2 / 4.6：水果页也提供损耗入口；从库存读取当前行传给损耗弹窗
+  const openWaste = useCallback(async () => {
+    const picked = response?.picks[0]
+    if (!picked || openingWaste) return
+    setOpeningWaste(true)
+    try {
+      const rows = await window.mealbox.getInventory()
+      const row = rows.find((item) => item.id === picked.itemId)
+      if (!row) {
+        showToast('找不到这个水果，请刷新后重试')
+        return
+      }
+      setWasteTarget(row)
+    } catch {
+      showToast('加载水果信息失败，请稍后再试')
+    } finally {
+      setOpeningWaste(false)
+    }
+  }, [openingWaste, response, showToast])
 
   const current = response?.picks[0] ?? null
 
@@ -109,8 +132,25 @@ export function FruitPage({
             >
               {confirming ? '确认中…' : '确认吃掉'}
             </button>
+            <button type="button" onClick={() => void openWaste()} disabled={openingWaste}>
+              {openingWaste ? '加载中…' : '损耗'}
+            </button>
           </div>
         </section>
+      )}
+
+      {wasteTarget !== null && (
+        <WasteDialog
+          item={wasteTarget}
+          onClose={() => setWasteTarget(null)}
+          onDone={() => {
+            const wastedId = wasteTarget.id
+            setWasteTarget(null)
+            void fetchPick([...shownIds, wastedId], shownIds)
+          }}
+          showToast={showToast}
+          onDataChanged={onDataChanged}
+        />
       )}
     </div>
   )

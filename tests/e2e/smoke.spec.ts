@@ -196,3 +196,142 @@ test('自绘标题栏：最小化 / 最大化还原 / 关闭按钮可用', async
     )
     .toBe(false)
 })
+
+test('设置：固定种子保存后可被清空', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  await window.getByRole('button', { name: '设置' }).click()
+  await window.locator('.settings-page .seed-input').fill('demo-seed-1')
+  await window.locator('.settings-page').getByRole('button', { name: '保存' }).click()
+  await expect(window.getByRole('status')).toContainText('已保存固定种子')
+
+  // 切走再回来会重新挂载并从数据库读取设置，确认不是只改了本地输入框
+  await window.getByRole('button', { name: '正餐盲盒' }).click()
+  await window.getByRole('button', { name: '设置' }).click()
+  await expect(window.locator('.settings-page .seed-input')).toHaveValue('demo-seed-1')
+
+  await window.locator('.settings-page .seed-input').fill('')
+  await window.locator('.settings-page').getByRole('button', { name: '保存' }).click()
+  await expect(window.getByRole('status')).toContainText('已清除固定种子')
+
+  await window.getByRole('button', { name: '正餐盲盒' }).click()
+  await window.getByRole('button', { name: '设置' }).click()
+  await expect(window.locator('.settings-page .seed-input')).toHaveValue('')
+})
+
+test('差一点能做：加入补货清单并在补货页标记完成', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  await window.getByRole('button', { name: '正餐盲盒' }).click()
+  await window.getByRole('button', { name: '今天吃什么' }).click()
+
+  const almost = window.getByRole('region', { name: '差一点能做' })
+  const shrimpRow = almost.locator('.almost-item', { hasText: '虾仁炒蛋' })
+  await expect(shrimpRow).toContainText('缺 虾仁 × 1')
+  await shrimpRow.getByRole('button', { name: '加入补货清单' }).click()
+  await expect(window.getByRole('status')).toContainText('已加入补货清单')
+
+  await window.locator('.nav').getByRole('button', { name: '补货清单' }).click()
+  const pendingRow = window.locator('.almost-item', { hasText: '虾仁' })
+  await expect(pendingRow).toContainText('来源：缺料')
+  await pendingRow.getByRole('button', { name: '标记完成' }).click()
+  await expect(window.getByRole('status')).toContainText('已标记完成')
+
+  await window.locator('.scene-row').getByRole('button', { name: /已完成/ }).click()
+  await expect(window.locator('.almost-item', { hasText: '虾仁' })).toContainText('已完成')
+})
+
+test('操作记录：在当前页使用顶栏撤销后状态即时刷新', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  await window.getByRole('button', { name: '水果盲盒' }).click()
+  await window.getByRole('button', { name: '抽个水果' }).click()
+  const card = window.getByRole('region', { name: '水果卡' })
+  await expect(card).toBeVisible()
+  await card.getByRole('button', { name: '确认吃掉' }).click()
+  await expect(window.getByRole('status')).toContainText('已扣库存')
+
+  await window.getByRole('button', { name: '操作记录' }).click()
+  const firstRow = window.locator('.logs-list .almost-item').first()
+  await expect(firstRow).toContainText('可撤销')
+  await window.getByRole('button', { name: '撤销最近一次' }).click()
+  await expect(window.getByRole('status')).toContainText('已撤销最近一次操作')
+  // 不离开操作记录页，列表状态应即时刷新为“已撤销”
+  await expect(firstRow).toContainText('已撤销')
+})
+
+test('水果盲盒：结果卡可直接损耗并撤销', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  await window.getByRole('button', { name: '水果盲盒' }).click()
+  await window.getByRole('button', { name: '抽个水果' }).click()
+  const card = window.getByRole('region', { name: '水果卡' })
+  await expect(card).toBeVisible()
+  await card.getByRole('button', { name: '损耗' }).click()
+
+  const dialog = window.getByRole('dialog', { name: '损耗弹窗' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: '确认损耗' }).click()
+  await expect(window.getByRole('status')).toContainText('已损耗')
+
+  await window.getByRole('button', { name: '撤销最近一次' }).click()
+  await expect(window.getByRole('status')).toContainText('已撤销最近一次操作')
+})
+
+test('库存管理：新增物品（含场景标签）并编辑', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  await window.getByRole('button', { name: '库存管理' }).click()
+  await window.getByRole('button', { name: '新增物品' }).click()
+
+  const dialog = window.getByRole('dialog', { name: '物品表单' })
+  await expect(dialog).toBeVisible()
+  await dialog.locator('.form-row:has(> span:text-is("名称")) input').fill('测试燕麦')
+  await dialog.locator('.form-row:has(> span:text-is("图标")) input').fill('🥣')
+  await dialog.locator('.form-row:has(> span:text-is("单位")) input').fill('份')
+  await dialog.locator('.form-row:has(> span:text-is("数量")) input').fill('2')
+  await dialog.locator('.form-row:has(> span:text-is("最低库存")) input').fill('1')
+  await dialog
+    .locator('.form-row:has(> span:text-is("场景标签"))')
+    .getByRole('button', { name: '早餐' })
+    .click()
+  await dialog.getByRole('button', { name: '保存' }).click()
+  await expect(window.getByRole('status')).toContainText('已新增物品')
+
+  const row = window.locator('.inventory-table tbody tr', { hasText: '测试燕麦' })
+  await expect(row).toContainText('2 份')
+  await row.getByRole('button', { name: '编辑' }).click()
+
+  const editDialog = window.getByRole('dialog', { name: '物品表单' })
+  await expect(
+    editDialog
+      .locator('.form-row:has(> span:text-is("场景标签"))')
+      .getByRole('button', { name: '早餐' })
+  ).toHaveClass(/active/)
+  await editDialog.locator('.form-row:has(> span:text-is("数量")) input').fill('5')
+  await editDialog.getByRole('button', { name: '保存' }).click()
+  await expect(window.getByRole('status')).toContainText('已保存修改')
+  await expect(row).toContainText('5 份')
+})
+
+test('设置：重新导入演示数据后恢复默认皮肤与初始库存', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  // 先切到深夜食堂，确认重置后皮肤与本地按钮选中状态一起回到暖阳厨房
+  await window.getByRole('button', { name: '设置' }).click()
+  await window.locator('.settings-page').getByRole('button', { name: '深夜食堂' }).click()
+  await expect(window.locator('.app')).toHaveAttribute('data-skin', 'night_diner')
+
+  window.once('dialog', (dialog) => void dialog.accept())
+  await window.locator('.settings-page').getByRole('button', { name: '重新导入演示数据' }).click()
+  await expect(window.getByRole('status')).toContainText('已重新导入演示数据')
+  await expect(window.locator('.app')).toHaveAttribute('data-skin', 'warm_sun')
+  await expect(
+    window.locator('.settings-page').getByRole('button', { name: '暖阳厨房' })
+  ).toHaveClass(/active/)
+
+  // 前面新增的“测试燕麦”应被重置清掉，演示物品仍在
+  await window.getByRole('button', { name: '库存管理' }).click()
+  await expect(window.locator('.inventory-table tbody tr', { hasText: '测试燕麦' })).toHaveCount(0)
+  await expect(window.locator('.inventory-table tbody tr', { hasText: '鸡胸肉' })).toBeVisible()
+})

@@ -73,6 +73,7 @@ export function SettingsPage({
         return
       }
       showToast('已重新导入演示数据')
+      setSkin('warm_sun')
       onSkinChanged('warm_sun')
       onDataChanged()
       setFixedSeed('')

@@ -14,7 +14,7 @@ import { pickFruit } from '@application/pickFruit'
 import { confirmFruit } from '@application/confirmFruit'
 import { wasteItem } from '@application/wasteItem'
 import { getInventory, upsertItem, toggleFavorite } from '@application/inventory'
-import { getShoppingList, markShoppingDone } from '@application/shopping'
+import { getShoppingList, markShoppingDone, addMissingToShopping } from '@application/shopping'
 import { getOperationLogs, hasUndoable } from '@application/logs'
 import { updateSettings } from '@application/updateSettings'
 import { resetDemoData } from '@application/resetDemoData'
@@ -292,6 +292,15 @@ function registerIpcHandlers(clock: Clock): void {
     markShoppingDone(requireRepos(), id as number)
   })
 
+  ipcMain.handle(IPC.SHOPPING_ADD_MISSING, (_event, comboId: unknown) =>
+    wrap(() => {
+      if (!Number.isInteger(comboId)) {
+        throw new AppError(ErrorCodes.INVALID_ARGUMENT, 'comboId 必须是整数')
+      }
+      return addMissingToShopping({ repos: requireRepos(), clock }, comboId as number)
+    })
+  )
+
   ipcMain.handle(IPC.LOGS_LIST, (_event, includeUndone: unknown) =>
     getOperationLogs({ repos: requireRepos(), clock }, includeUndone === true)
   )
@@ -303,10 +312,11 @@ function registerIpcHandlers(clock: Clock): void {
   ipcMain.handle(IPC.SETTINGS_UPDATE, (_event, input: unknown) =>
     wrap(() => {
       const skin = readStringField(input, 'skin', '')
-      const fixedSeed = readStringField(input, 'fixedSeed', '')
+      // 字段缺失（null）表示不修改；传空串是合法的“清除固定种子”（需求 4.1 空值语义）
+      const fixedSeed = readStringField(input, 'fixedSeed', null)
       updateSettings(requireRepos(), {
         skin: typeof skin === 'string' && skin !== '' ? (skin as UpdateSettingsInput['skin']) : undefined,
-        fixedSeed: typeof fixedSeed === 'string' && fixedSeed !== '' ? fixedSeed : undefined
+        fixedSeed: fixedSeed === null ? undefined : fixedSeed
       })
       return null
     })

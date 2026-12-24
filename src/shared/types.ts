@@ -246,6 +246,11 @@ export interface ShoppingListResponse {
   done: ShoppingItem[]
 }
 
+export interface AddMissingToShoppingResult {
+  comboId: number
+  added: MissingItemView[]
+}
+
 export interface OperationLogView {
   id: number
   opType: OpType

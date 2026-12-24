@@ -1,4 +1,5 @@
 import type {
+  AddMissingToShoppingResult,
   AppInfo,
   ConfirmConsumeInput,
   ConfirmConsumeResult,
@@ -37,6 +38,7 @@ export const IPC = {
   FAVORITE_TOGGLE: 'favorite:toggle',
   SHOPPING_LIST: 'shopping:list',
   SHOPPING_MARK_DONE: 'shopping:markDone',
+  SHOPPING_ADD_MISSING: 'shopping:addMissing',
   LOGS_LIST: 'logs:list',
   LOGS_HAS_UNDOABLE: 'logs:hasUndoable',
   SETTINGS_GET: 'settings:get',
@@ -70,6 +72,7 @@ export interface MealBoxApi {
   toggleFavorite(itemId: number): Promise<IpcResult<{ favorite: boolean }>>
   getShoppingList(): Promise<ShoppingListResponse>
   markShoppingDone(id: number): Promise<void>
+  addMissingToShopping(comboId: number): Promise<IpcResult<AddMissingToShoppingResult>>
   getOperationLogs(includeUndone: boolean): Promise<OperationLogView[]>
   hasUndoable(): Promise<boolean>
   getSettings(): Promise<Settings>

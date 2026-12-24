@@ -29,6 +29,8 @@ function App(): React.JSX.Element {
   const [canUndo, setCanUndo] = useState(false)
   const [maximized, setMaximized] = useState(false)
   const [windowActive, setWindowActive] = useState(true)
+  /** 顶栏撤销成功后递增，通知当前打开的库存 / 补货 / 记录页刷新（需求 5.5） */
+  const [dataVersion, setDataVersion] = useState(0)
   const toastTimer = useRef<number | null>(null)
 
   const showToast = useCallback((message: string) => {
@@ -60,6 +62,7 @@ function App(): React.JSX.Element {
     try {
       const res = await window.mealbox.undoLast()
       showToast(res.ok ? '已撤销最近一次操作，库存已恢复' : res.message)
+      if (res.ok) setDataVersion((value) => value + 1)
     } catch {
       showToast('撤销失败，请稍后再试')
     } finally {
@@ -242,9 +245,21 @@ function App(): React.JSX.Element {
         <main className="content">
           {page === 'meal' && <MealPage showToast={showToast} onDataChanged={handleDataChanged} />}
           {page === 'fruit' && <FruitPage showToast={showToast} onDataChanged={handleDataChanged} />}
-          {page === 'inventory' && <InventoryPage showToast={showToast} onDataChanged={handleDataChanged} />}
-          {page === 'shopping' && <ShoppingPage showToast={showToast} onDataChanged={handleDataChanged} />}
-          {page === 'logs' && <LogsPage />}
+          {page === 'inventory' && (
+            <InventoryPage
+              showToast={showToast}
+              onDataChanged={handleDataChanged}
+              refreshToken={dataVersion}
+            />
+          )}
+          {page === 'shopping' && (
+            <ShoppingPage
+              showToast={showToast}
+              onDataChanged={handleDataChanged}
+              refreshToken={dataVersion}
+            />
+          )}
+          {page === 'logs' && <LogsPage refreshToken={dataVersion} />}
           {page === 'settings' && (
             <SettingsPage
               showToast={showToast}
