@@ -44,6 +44,9 @@ export function LogsPage({ refreshToken = 0 }: { refreshToken?: number }): React
   if (error !== null) return <p className="hint-bar error">{error}</p>
   if (logs.length === 0) return <p className="placeholder">还没有任何操作记录。</p>
 
+  // 底层只支持撤销最近一条未撤销日志（需求 4.5），其余未撤销日志不再可撤销
+  const firstActiveId = logs.find((log) => !log.undone)?.id ?? null
+
   return (
     <ul className="almost-list logs-list">
       {logs.map((log) => (
@@ -57,7 +60,7 @@ export function LogsPage({ refreshToken = 0 }: { refreshToken?: number }): React
             <span className="log-time">{formatTime(log.createdAt)}</span>
           </span>
           <span className={log.undone ? 'expired-tag' : 'near-tag'}>
-            {log.undone ? '已撤销' : '可撤销'}
+            {log.undone ? '已撤销' : log.id === firstActiveId ? '可撤销' : '不可撤销'}
           </span>
         </li>
       ))}

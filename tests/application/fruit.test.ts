@@ -225,6 +225,68 @@ describe('库存管理用例', () => {
     expect(repos.favorites.listFavoriteIds()).toContain(5)
     expect(toggleFavorite({ repos }, 5)).toBe(false)
   })
+
+  it('upsertItem 编辑不存在的物品返回 ITEM_NOT_FOUND', () => {
+    const repos = makeRepos()
+    expectAppError(
+      () =>
+        upsertItem({ repos, clock: systemClock }, {
+          id: 9999,
+          name: 'x',
+          category: 'ingredient',
+          unit: null,
+          icon: null,
+          caloriesPerUnit: null,
+          sceneTags: [],
+          quantity: 1,
+          expireDate: null,
+          minQuantity: 0
+        }),
+      ErrorCodes.ITEM_NOT_FOUND
+    )
+  })
+
+  it('upsertItem 过滤非法场景标签并校验卡路里非负', () => {
+    const repos = makeRepos()
+    const id = upsertItem({ repos, clock: systemClock }, {
+      name: '标签过滤',
+      category: 'ingredient',
+      unit: null,
+      icon: null,
+      caloriesPerUnit: 20,
+      sceneTags: ['早餐', '不存在'],
+      quantity: 1,
+      expireDate: null,
+      minQuantity: 0
+    })
+    const row = getInventory({ repos, clock: systemClock }).find((item) => item.id === id)
+    expect(row?.sceneTags).toEqual(['早餐'])
+
+    const base = {
+      name: 'x',
+      category: 'ingredient' as const,
+      unit: null,
+      icon: null,
+      caloriesPerUnit: null,
+      sceneTags: [],
+      quantity: 1,
+      expireDate: null,
+      minQuantity: 0
+    }
+    expectAppError(
+      () => upsertItem({ repos, clock: systemClock }, { ...base, caloriesPerUnit: -1 }),
+      ErrorCodes.INVALID_ARGUMENT
+    )
+    expectAppError(
+      () => upsertItem({ repos, clock: systemClock }, { ...base, caloriesPerUnit: NaN }),
+      ErrorCodes.INVALID_ARGUMENT
+    )
+  })
+
+  it('toggleFavorite 不存在的物品返回 ITEM_NOT_FOUND', () => {
+    const repos = makeRepos()
+    expectAppError(() => toggleFavorite({ repos }, 9999), ErrorCodes.ITEM_NOT_FOUND)
+  })
 })
 
 describe('设置与日志用例', () => {

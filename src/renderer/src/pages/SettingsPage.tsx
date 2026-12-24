@@ -36,13 +36,17 @@ export function SettingsPage({
 
   const selectSkin = useCallback(
     async (id: SkinId) => {
-      const res = await window.mealbox.updateSettings({ skin: id })
-      if (!res.ok) {
-        showToast(res.message)
-        return
+      try {
+        const res = await window.mealbox.updateSettings({ skin: id })
+        if (!res.ok) {
+          showToast(res.message)
+          return
+        }
+        onSkinChanged(id)
+        showToast(`皮肤已切换为${SKINS.find((item) => item.id === id)?.name ?? id}`)
+      } catch {
+        showToast('皮肤切换失败，请稍后再试')
       }
-      onSkinChanged(id)
-      showToast(`皮肤已切换为${SKINS.find((item) => item.id === id)?.name ?? id}`)
     },
     [onSkinChanged, showToast]
   )

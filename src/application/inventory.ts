@@ -1,5 +1,5 @@
 import type { InventoryRowView, UpsertItemInput } from '@shared/types'
-import { ITEM_CATEGORIES } from '@shared/constants'
+import { ITEM_CATEGORIES, SCENES, type Scene } from '@shared/constants'
 import { getExpiryStatus } from '@domain/time'
 import { AppError, ErrorCodes } from '@shared/errors'
 import type { Clock, Repositories } from './repositories'
@@ -16,7 +16,7 @@ export function getInventory(deps: { repos: Repositories; clock: Clock }): Inven
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
-/** 新增 / 编辑物品及库存（需求 5.3）：校验后写 items + inventory 两表 */
+/** 新增 / 编辑物品及库存（需求 5.3）：校验后在事务内写 items + inventory 两表 */
 export function upsertItem(
   deps: { repos: Repositories; clock: Clock },
   input: UpsertItemInput
@@ -32,25 +32,38 @@ export function upsertItem(
   if (!Number.isFinite(input.minQuantity) || input.minQuantity < 0) {
     throw new AppError(ErrorCodes.INVALID_QUANTITY, '最低库存不能为负')
   }
+  if (
+    input.caloriesPerUnit !== null &&
+    (!Number.isFinite(input.caloriesPerUnit) || input.caloriesPerUnit < 0)
+  ) {
+    throw new AppError(ErrorCodes.INVALID_ARGUMENT, '卡路里必须是非负数')
+  }
   if (input.expireDate !== null && !DATE_PATTERN.test(input.expireDate)) {
     throw new AppError(ErrorCodes.INVALID_ARGUMENT, '过期日格式应为 YYYY-MM-DD')
   }
+  // 场景标签只保留合法场景（推荐加分只识别 SCENES）
+  const sceneTags = input.sceneTags.filter((tag): tag is Scene => SCENES.includes(tag as Scene))
 
-  return deps.repos.inventory.upsertItem({
-    id: input.id ?? null,
-    name,
-    category: input.category,
-    unit: input.unit,
-    icon: input.icon,
-    caloriesPerUnit: input.caloriesPerUnit,
-    sceneTags: input.sceneTags,
-    quantity: input.quantity,
-    expireDate: input.expireDate,
-    minQuantity: input.minQuantity
-  })
+  return deps.repos.transaction.run(() =>
+    deps.repos.inventory.upsertItem({
+      id: input.id ?? null,
+      name,
+      category: input.category,
+      unit: input.unit,
+      icon: input.icon,
+      caloriesPerUnit: input.caloriesPerUnit,
+      sceneTags,
+      quantity: input.quantity,
+      expireDate: input.expireDate,
+      minQuantity: input.minQuantity
+    })
+  )
 }
 
-/** 偏爱星标切换（需求 4.9），返回切换后是否为偏爱 */
+/** 偏爱星标切换（需求 4.9），返回切换后是否为偏爱；物品不存在时抛 ITEM_NOT_FOUND */
 export function toggleFavorite(deps: { repos: Repositories }, itemId: number): boolean {
+  if (!deps.repos.items.listItems().some((item) => item.id === itemId)) {
+    throw new AppError(ErrorCodes.ITEM_NOT_FOUND)
+  }
   return deps.repos.favorites.toggleFavorite(itemId)
 }

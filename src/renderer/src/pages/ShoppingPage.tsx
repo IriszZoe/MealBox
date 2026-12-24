@@ -34,7 +34,11 @@ export function ShoppingPage({
   const markDone = useCallback(
     async (id: number) => {
       try {
-        await window.mealbox.markShoppingDone(id)
+        const res = await window.mealbox.markShoppingDone(id)
+        if (!res.ok) {
+          showToast(res.message)
+          return
+        }
         showToast('已标记完成')
         onDataChanged()
         await reload()

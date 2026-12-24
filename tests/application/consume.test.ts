@@ -8,6 +8,7 @@ import { createRepositories, systemClock } from '@infrastructure/createRepositor
 import type { Repositories } from '@application/repositories'
 import { confirmMeal } from '@application/confirmMeal'
 import { undoLast } from '@application/undoLast'
+import { upsertItem } from '@application/inventory'
 import { parseOperationPayload } from '@domain/undoPayload'
 
 const databaseDir = resolve(import.meta.dirname, '../../database')
@@ -138,6 +139,47 @@ describe('undoLast 用例', () => {
     undoLast({ repos, clock: systemClock })
     expect(repos.inventory.getStock(2)?.quantity).toBe(6)
     expect(repos.logs.getLatestActive()).toBeNull()
+  })
+
+  it('消耗后库存被手工编辑过，撤销返回 UNDO_CONFLICT', () => {
+    const repos = makeRepos()
+    confirmMeal({ repos, clock: systemClock }, { comboId: 1, seed: null, scene: null })
+    upsertItem({ repos, clock: systemClock }, {
+      id: 3,
+      name: '番茄',
+      category: 'ingredient',
+      unit: '个',
+      icon: '🍅',
+      caloriesPerUnit: 30,
+      sceneTags: ['随便'],
+      quantity: 5,
+      expireDate: null,
+      minQuantity: 2
+    })
+    expect(() => undoLast({ repos, clock: systemClock })).toThrowError(ErrorCodes.UNDO_CONFLICT)
+    expect(repos.inventory.getStock(3)?.quantity).toBe(5)
+    expect(repos.logs.getLatestActive()?.undone).toBe(false)
+  })
+
+  it('已有补货被标记完成后撤销，恢复数量与 pending 状态', () => {
+    const repos = makeRepos()
+    repos.shopping.upsertPending(3, 5, 'missing_for_recipe')
+    confirmMeal({ repos, clock: systemClock }, { comboId: 1, seed: null, scene: null })
+
+    const row = repos.shopping.listByStatus('pending')[0]
+    repos.shopping.markDone(row.id)
+    expect(repos.shopping.listByStatus('pending')).toHaveLength(0)
+
+    undoLast({ repos, clock: systemClock })
+    const restored = repos.shopping.listByStatus('pending')
+    expect(restored).toHaveLength(1)
+    expect(restored[0]).toMatchObject({
+      id: row.id,
+      suggestedQty: 5,
+      status: 'pending',
+      reason: 'missing_for_recipe'
+    })
+    expect(repos.inventory.getStock(3)?.quantity).toBe(3)
   })
 
   it('撤销 meal 日志后该菜谱恢复进推荐候选', () => {

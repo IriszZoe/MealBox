@@ -73,5 +73,8 @@ CREATE INDEX IF NOT EXISTS idx_combos_type ON combos(type);
 CREATE INDEX IF NOT EXISTS idx_operation_logs_created ON operation_logs(created_at);
 CREATE INDEX IF NOT EXISTS idx_shopping_list_status ON shopping_list(status);
 
+-- 同一物品同一时间最多一条待补货记录（应用层 upsertPending 已保证，索引作兜底）
+CREATE UNIQUE INDEX IF NOT EXISTS ux_shopping_list_pending_item ON shopping_list(item_id) WHERE status = 'pending';
+
 -- 版本标记：区分“全新数据库”与“被用户清空的库”，防止空物品库被误判为新库而重置数据
 PRAGMA user_version = 1;

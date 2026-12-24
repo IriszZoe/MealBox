@@ -87,8 +87,8 @@ export interface ShoppingListRepository {
     suggestedQty: number,
     reason: 'low_stock' | 'missing_for_recipe'
   ): PayloadShoppingChange
-  /** 撤销：把本次更新过的 pending 行恢复到旧建议数量 */
-  restorePending(id: number, suggestedQty: number): void
+  /** 撤销：把本次更新过的 pending 行恢复到旧建议数量与旧状态 */
+  restorePending(id: number, suggestedQty: number, status: 'pending' | 'done'): void
   /** 撤销：删除本次新增的行 */
   remove(id: number): void
   listByStatus(status: 'pending' | 'done'): ShoppingItem[]

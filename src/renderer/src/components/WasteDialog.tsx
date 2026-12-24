@@ -64,7 +64,7 @@ export function WasteDialog({
           <input
             type="number"
             min="0"
-            step="1"
+            step="any"
             value={quantity}
             onChange={(event) => setQuantity(event.target.value)}
           />

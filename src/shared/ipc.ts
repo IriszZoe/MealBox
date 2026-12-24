@@ -71,7 +71,7 @@ export interface MealBoxApi {
   upsertItem(input: UpsertItemInput): Promise<IpcResult<{ itemId: number }>>
   toggleFavorite(itemId: number): Promise<IpcResult<{ favorite: boolean }>>
   getShoppingList(): Promise<ShoppingListResponse>
-  markShoppingDone(id: number): Promise<void>
+  markShoppingDone(id: number): Promise<IpcResult<null>>
   addMissingToShopping(comboId: number): Promise<IpcResult<AddMissingToShoppingResult>>
   getOperationLogs(includeUndone: boolean): Promise<OperationLogView[]>
   hasUndoable(): Promise<boolean>

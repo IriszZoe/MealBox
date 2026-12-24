@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
-import { app, BrowserWindow, ipcMain, Menu, screen } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen } from 'electron'
 import { initDatabase, type MealBoxDb } from '@infrastructure/db'
 import { createRepositories, systemClock } from '@infrastructure/createRepositories'
 import type { Clock, Repositories } from '@application/repositories'
@@ -130,14 +130,23 @@ function parseUpsertItem(input: unknown): Parameters<typeof upsertItem>[1] {
   const rawId = record['id']
   const category = readStringField(input, 'category', '')
   const expireDate = readStringField(input, 'expireDate', null)
-  const sceneTags = Array.isArray(record['sceneTags'])
+  const sceneTags = (Array.isArray(record['sceneTags'])
     ? (record['sceneTags'] as unknown[]).filter((tag): tag is string => typeof tag === 'string')
     : []
+  ).filter((tag) => SCENES.includes(tag as (typeof SCENES)[number]))
   const calories = record['caloriesPerUnit']
   const minQty = record['minQuantity']
   const quantity = record['quantity']
   if (typeof quantity !== 'number' || typeof minQty !== 'number') {
     throw new AppError(ErrorCodes.INVALID_ARGUMENT, '数量字段必须是数字')
+  }
+  if (
+    calories !== null &&
+    calories !== undefined &&
+    calories !== '' &&
+    (typeof calories !== 'number' || !Number.isFinite(calories) || calories < 0)
+  ) {
+    throw new AppError(ErrorCodes.INVALID_ARGUMENT, '卡路里必须是非负数')
   }
   return {
     id: typeof rawId === 'number' && Number.isInteger(rawId) ? rawId : undefined,
@@ -293,12 +302,15 @@ function registerIpcHandlers(clock: Clock): void {
 
   ipcMain.handle(IPC.SHOPPING_LIST, () => getShoppingList(requireRepos()))
 
-  ipcMain.handle(IPC.SHOPPING_MARK_DONE, (_event, id: unknown) => {
-    if (!Number.isInteger(id)) {
-      throw new AppError(ErrorCodes.INVALID_ARGUMENT, 'id 必须是整数')
-    }
-    markShoppingDone(requireRepos(), id as number)
-  })
+  ipcMain.handle(IPC.SHOPPING_MARK_DONE, (_event, id: unknown) =>
+    wrap(() => {
+      if (!Number.isInteger(id)) {
+        throw new AppError(ErrorCodes.INVALID_ARGUMENT, 'id 必须是整数')
+      }
+      markShoppingDone(requireRepos(), id as number)
+      return null
+    })
+  )
 
   ipcMain.handle(IPC.SHOPPING_ADD_MISSING, (_event, comboId: unknown) =>
     wrap(() => {
@@ -551,6 +563,10 @@ app.whenReady().then(async () => {
       createWindow()
     }
   })
+}).catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error)
+  console.error('应用初始化失败：', error)
+  dialog.showErrorBox('开饭盲盒启动失败', message)
 })
 
 app.on('window-all-closed', () => {

@@ -1,6 +1,7 @@
 import type { Clock, InventoryRepository } from '@application/repositories'
 import type { InventoryItem } from '@shared/types'
 import type { DomainStockLine } from '@domain/types'
+import { AppError, ErrorCodes } from '@shared/errors'
 import type { MealBoxDb, SqlStatement } from './db'
 
 interface StockRow {
@@ -122,7 +123,7 @@ export class InventorySqliteRepository implements InventoryRepository {
       this.insertStock.run(itemId, input.quantity, input.expireDate, input.minQuantity, now)
       return itemId
     }
-    this.updateItem.run(
+    const info = this.updateItem.run(
       input.name,
       input.category,
       input.unit,
@@ -131,6 +132,9 @@ export class InventorySqliteRepository implements InventoryRepository {
       sceneTagsJson,
       input.id
     )
+    if (info.changes === 0) {
+      throw new AppError(ErrorCodes.ITEM_NOT_FOUND)
+    }
     this.updateStock.run(input.quantity, input.expireDate, input.minQuantity, now, input.id)
     return input.id
   }

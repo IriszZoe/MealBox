@@ -163,7 +163,7 @@ describe('shopping list repository', () => {
   it('restorePending / remove 支撑撤销恢复', () => {
     const repos = makeRepos()
     const updated = repos.shopping.upsertPending(5, 2, 'low_stock') // 第二次 upsert，oldSuggestedQty=1
-    repos.shopping.restorePending(updated.id, updated.oldSuggestedQty ?? 1)
+    repos.shopping.restorePending(updated.id, updated.oldSuggestedQty ?? 1, 'pending')
     expect(repos.shopping.listByStatus('pending')[0].suggestedQty).toBe(1)
 
     const inserted = repos.shopping.upsertPending(19, 2, 'low_stock')

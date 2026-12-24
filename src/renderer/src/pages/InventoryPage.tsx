@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ITEM_CATEGORIES, SCENES } from '@shared/constants'
 import type { InventoryRowView, UpsertItemInput } from '@shared/types'
 import { WasteDialog } from '../components/WasteDialog'
@@ -36,19 +36,25 @@ export function InventoryPage({
   const [loading, setLoading] = useState(true)
   const [wasteItem, setWasteItem] = useState<InventoryRowView | null>(null)
   const [editing, setEditing] = useState<InventoryRowView | 'new' | null>(null)
+  const mountedRef = useRef(true)
 
   const reload = useCallback(async () => {
     try {
-      setRows(await window.mealbox.getInventory())
+      const data = await window.mealbox.getInventory()
+      if (mountedRef.current) setRows(data)
     } catch {
-      showToast('库存加载失败，请稍后再试')
+      if (mountedRef.current) showToast('库存加载失败，请稍后再试')
     } finally {
-      setLoading(false)
+      if (mountedRef.current) setLoading(false)
     }
   }, [showToast])
 
   useEffect(() => {
+    mountedRef.current = true
     void reload()
+    return () => {
+      mountedRef.current = false
+    }
   }, [reload, refreshToken])
 
   const toggleFavorite = useCallback(
@@ -167,6 +173,7 @@ export function InventoryPage({
       {editing !== null && (
         <ItemForm
           initial={editing === 'new' ? null : editing}
+          defaultCategory={category}
           onClose={() => setEditing(null)}
           showToast={showToast}
           onSaved={() => {
@@ -182,11 +189,13 @@ export function InventoryPage({
 
 function ItemForm({
   initial,
+  defaultCategory,
   onClose,
   onSaved,
   showToast
 }: {
   initial: InventoryRowView | null
+  defaultCategory: (typeof ITEM_CATEGORIES)[number]
   onClose: () => void
   onSaved: () => void
   showToast: (message: string) => void
@@ -195,7 +204,7 @@ function ItemForm({
     initial === null
       ? {
           name: '',
-          category: 'ingredient',
+          category: defaultCategory,
           unit: null,
           icon: null,
           caloriesPerUnit: null,

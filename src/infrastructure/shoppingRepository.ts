@@ -40,6 +40,7 @@ export class ShoppingSqliteRepository implements ShoppingListRepository {
   private readonly selectPending: SqlStatement
   private readonly insert: SqlStatement
   private readonly updateQty: SqlStatement
+  private readonly restoreStmt: SqlStatement
   private readonly selectByStatus: SqlStatement
   private readonly updateStatus: SqlStatement
   private readonly deleteRow: SqlStatement
@@ -57,6 +58,9 @@ export class ShoppingSqliteRepository implements ShoppingListRepository {
     )
     this.updateQty = db.prepare(
       'UPDATE shopping_list SET suggested_qty = ?, updated_at = ? WHERE id = ?'
+    )
+    this.restoreStmt = db.prepare(
+      'UPDATE shopping_list SET suggested_qty = ?, status = ?, updated_at = ? WHERE id = ?'
     )
     this.selectByStatus = db.prepare(
       `SELECT shopping_list.*, items.name AS item_name, items.icon, items.unit
@@ -83,8 +87,8 @@ export class ShoppingSqliteRepository implements ShoppingListRepository {
     return { id: Number(result.lastInsertRowid), existed: false, oldStatus: null, oldSuggestedQty: null }
   }
 
-  restorePending(id: number, suggestedQty: number): void {
-    this.updateQty.run(suggestedQty, this.clock.now().toISOString(), id)
+  restorePending(id: number, suggestedQty: number, status: 'pending' | 'done'): void {
+    this.restoreStmt.run(suggestedQty, status, this.clock.now().toISOString(), id)
   }
 
   remove(id: number): void {

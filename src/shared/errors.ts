@@ -6,7 +6,8 @@ export const ErrorCodes = {
   COMBO_NOT_FOUND: 'COMBO_NOT_FOUND',
   INVALID_CATEGORY: 'INVALID_CATEGORY',
   INVALID_QUANTITY: 'INVALID_QUANTITY',
-  INVALID_ARGUMENT: 'INVALID_ARGUMENT'
+  INVALID_ARGUMENT: 'INVALID_ARGUMENT',
+  UNDO_CONFLICT: 'UNDO_CONFLICT'
 } as const
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes]
@@ -29,7 +30,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   COMBO_NOT_FOUND: '找不到这个组合',
   INVALID_CATEGORY: '物品分类不正确',
   INVALID_QUANTITY: '数量不正确',
-  INVALID_ARGUMENT: '参数不正确'
+  INVALID_ARGUMENT: '参数不正确',
+  UNDO_CONFLICT: '库存在这之后被修改过，无法撤销该操作'
 }
 
 export function friendlyMessage(code: string): string {
