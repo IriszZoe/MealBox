@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { StatsRange, StatsView } from '@shared/types'
 import { sceneLabel, t, wasteReasonLabel } from '@shared/i18n'
+import { formatQty } from '@shared/format'
 import type { Scene, WasteReason } from '@shared/constants'
-
-function formatQty(qty: number): string {
-  return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
-}
 
 const CHART_WIDTH = 560
 const CHART_HEIGHT = 150
@@ -20,6 +17,7 @@ export function StatsPage({ refreshToken = 0 }: { refreshToken?: number }): Reac
   useEffect(() => {
     let cancelled = false
     setLoading(true)
+    setStats(null)
     void (async () => {
       try {
         const data = await window.mealbox.getStats(days)
@@ -65,7 +63,7 @@ export function StatsPage({ refreshToken = 0 }: { refreshToken?: number }): Reac
 
       {error !== null && <p className="hint-bar error">{error}</p>}
 
-      {loading && stats === null ? (
+      {loading ? (
         <p className="placeholder">{t('stats.loading')}</p>
       ) : stats !== null ? (
         <>
@@ -183,7 +181,10 @@ export function StatsPage({ refreshToken = 0 }: { refreshToken?: number }): Reac
                 {coords.map((point) => (
                   <circle key={point.date} className="stats-dot" cx={point.x} cy={point.y} r="2.5">
                     <title>
-                      {point.date}: {formatQty(point.calories)} kcal
+                      {t('stats.chartPoint', {
+                        date: point.date,
+                        calories: formatQty(point.calories)
+                      })}
                     </title>
                   </circle>
                 ))}

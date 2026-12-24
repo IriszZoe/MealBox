@@ -168,6 +168,11 @@
 - 不翻译：菜谱名、物品名、做法步骤、备注、seed 等业务数据与用户内容；设置页关于行的命令提示保持原样。
 - 取舍：共享层放字典便于 `tests/application/i18n.test.ts` 校验 zh/en key 集合一致与错误码映射齐全；组件通过模块级 `t()` 读取当前语言（App 在渲染前同步 `setCurrentLang`），避免为每个回调增加 lang 依赖；重置演示数据时同步恢复中文。
 
+### 1.22 第四轮外部 Review 的吸收边界
+
+- 吸收正确性修复：确认做菜后把当前菜计入排除集并把 `refreshToken` 传给正餐 / 水果页；推荐请求序号守卫与切场景作废旧请求；语言模块状态只在状态更新处同步（不在 render 期写）；库存 / 补货失败改为内联错误 + 重试；库存 chips 按当前分类计数；`WasteDialog` 重入守卫；`shared/format.ts` 统一 `formatQty`；`wrap()` 未知异常打日志、`before-quit` 关闭保护、`sanitizeExcluded` 上限 500；移除恒为空的 `missingItems`；补齐日志行 / 统计 tooltip / 英文排序残留。
+- 维持 / 暂缓：读接口失败仍走 rejection（`shared/ipc.ts` 已有契约注释）；main 与组件拆分、表单数字草稿、全量 a11y、`isolate:false`、AppImage/deb、CSP 按环境收紧暂缓，记录见 `docs/review.md` 第 10 节。
+
 ## 2. AI 生成与人工审查
 
 > 开发过程中持续记录：AI 生成了什么、我如何审查、运行并修改。

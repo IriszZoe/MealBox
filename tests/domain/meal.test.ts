@@ -61,7 +61,7 @@ describe('正餐推荐：候选过滤与输出', () => {
     for (const rec of result.recommendations) {
       expect(rec.reason[0]).toBe('库存满足')
       expect(rec.reason[rec.reason.length - 1]).toBe(DEDUP_NOTES.week)
-      expect(rec.missingItems).toEqual([])
+      expect(rec).not.toHaveProperty('missingItems')
     }
   })
 

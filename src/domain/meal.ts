@@ -65,8 +65,6 @@ export interface MealRecommendation {
   reason: string[]
   calories: number
   stepsText: string | null
-  /** 可推荐候选必然库存满足，恒为空数组；缺料信息见 getAlmostReadyCombos 的 missing */
-  missingItems: MissingItem[]
   score: number
 }
 
@@ -148,7 +146,6 @@ export function recommendMealCombos(input: MealRecommendInput): MealRecommendRes
     reason: [...reason, DEDUP_NOTES[dedupLevel]],
     calories: computeComboCalories(combo.items, ctx.itemsById),
     stepsText: combo.stepsText,
-    missingItems: [],
     score
   }))
 
@@ -248,8 +245,7 @@ export function recommendSnackCombos(input: SnackRecommendInput): SnackRecommend
       reason,
       calories: computeComboCalories(combo.items, ctx.itemsById),
       stepsText: combo.stepsText,
-      missingItems: [],
-      score
+        score
     }))
   }
 }

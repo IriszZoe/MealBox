@@ -15,18 +15,20 @@ export function ShoppingPage({
   const [pending, setPending] = useState<ShoppingItem[]>([])
   const [done, setDone] = useState<ShoppingItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     try {
       const data = await window.mealbox.getShoppingList()
       setPending(data.pending)
       setDone(data.done)
+      setLoadError(null)
     } catch {
-      showToast(t('shop.loadFail'))
+      setLoadError(t('shop.loadFail'))
     } finally {
       setLoading(false)
     }
-  }, [showToast])
+  }, [])
 
   useEffect(() => {
     void reload()
@@ -100,6 +102,19 @@ export function ShoppingPage({
 
       {loading ? (
         <p className="placeholder">{t('shop.loading')}</p>
+      ) : loadError !== null ? (
+        <div className="hint-bar error">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true)
+              void reload()
+            }}
+          >
+            {t('common.retry')}
+          </button>
+        </div>
       ) : list.length === 0 ? (
         <p className="placeholder">
           {tab === 'pending' ? t('shop.emptyPending') : t('shop.emptyDone')}

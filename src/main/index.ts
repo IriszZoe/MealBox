@@ -198,7 +198,7 @@ function requireRepos(): Repositories {
   return repos
 }
 
-/** 写操作统一信封：AppError 转错误码 + 友好文案，未知异常原样抛出 */
+/** 写操作统一信封：AppError 转错误码 + 友好文案，未知异常记录日志后原样抛出 */
 function wrap<T>(work: () => T): IpcResult<T> {
   try {
     return { ok: true, data: work() }
@@ -206,12 +206,16 @@ function wrap<T>(work: () => T): IpcResult<T> {
     if (err instanceof AppError) {
       return { ok: false, code: err.code, message: friendlyMessage(err.code) }
     }
+    console.error('IPC 操作失败（未知异常）：', err)
     throw err
   }
 }
 
+const MAX_EXCLUDED_IDS = 500
+
 function sanitizeExcluded(raw: unknown): number[] {
-  return Array.isArray(raw) ? raw.filter((id): id is number => Number.isInteger(id)) : []
+  const ids = Array.isArray(raw) ? raw.filter((id): id is number => Number.isInteger(id)) : []
+  return ids.slice(0, MAX_EXCLUDED_IDS)
 }
 
 function registerIpcHandlers(clock: Clock): void {
@@ -615,7 +619,11 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   if (db) {
-    db.close()
+    try {
+      db.close()
+    } catch (error) {
+      console.error('关闭数据库失败：', error)
+    }
     db = null
   }
 })

@@ -5,13 +5,10 @@ import type {
   UndoPreview
 } from '@shared/types'
 import type { DomainCombo, DomainItemInfo } from '@domain/types'
+import { formatQty } from '@shared/format'
 import { parseOperationPayload } from '@domain/undoPayload'
 import { roundQty } from '@domain/types'
 import type { Clock, Repositories } from './repositories'
-
-function formatQty(qty: number): string {
-  return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
-}
 
 interface LogLookups {
   itemsById: Map<number, DomainItemInfo>

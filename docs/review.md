@@ -118,3 +118,25 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 5. **Phase 5**：`shared/i18n.ts` 字典 + `settings.lang` 持久化 + 顶栏语言下拉；全界面文案、错误码、固定理由与日志摘要模板本地化（菜谱 / 物品名等内容数据保持原文，见 `docs/decisions.md` 1.21）；重置演示数据恢复中文。
 
 最终验证：`npm run lint`、`npm run typecheck`、`npm test`（18 个文件 153 条）、`npm run test:e2e`（7 个 spec 20 条：smoke 14 + persistence 1 + reset 1 + inventory 1 + stats 1 + enhancements 1 + i18n 1）、`npm run package` 全部通过。折算 6 → 10（核心 4：正餐闭环、统计报表；延伸 6：彩蛋、水果、撤销、皮肤、自动提醒、多语言）。暂缓项（快捷单份消耗、导出备份 / 打开数据库目录、业务内容翻译）记录在 `plans/01-功能增强方案.md` 与 `docs/decisions.md` 1.20。
+
+## 10. 第四轮外部 Review 吸收项（未提交前记录）
+
+两份外部 AI review 均确认现有检查通过（lint / typecheck / 153 单测 / 20 E2E）且无阻塞问题。按“正确性优先、低成本顺手修”吸收，大重构继续暂缓：
+
+| 建议 | 结论 | 处理 |
+|---|---|---|
+| 确认做菜后排除集漏掉当前菜 | 吸收 | `confirm` 成功后把 `current.comboId` 计入 `shownIds` 再刷新推荐，避免 `repeatFallback` 时立刻重推同一道；同时刷新补货 pending 状态 |
+| 加载中切场景产生错位推荐 / 错误场景入日志 | 吸收 | `fetchRecommend` 增加请求序号守卫（丢弃过期响应，loading 只在最新请求结束）；`selectScene` 作废进行中的请求并清理 loading |
+| 顶栏撤销后正餐页 / 水果页不刷新 | 吸收 | `App` 把 `refreshToken={dataVersion}` 传给 `MealPage` / `FruitPage`，撤销后重算当前推荐 / 水果剩余库存，并刷新补货 pending |
+| render 阶段修改模块级语言状态 | 吸收 | 去除 App 渲染体中的 `setCurrentLang(lang)`；改为 `applyLang`（切换语言 / 重置 / 启动读 AppInfo）同步更新语言与模块状态 |
+| 读失败展示误导性空态 | 吸收 | `InventoryPage` / `ShoppingPage` 改为内联错误 + 重试按钮（不再显示空态）；`StatsPage` 切换 7/30 天时先清旧数据并显示加载态 |
+| 库存 chips 计数与分类不一致 | 吸收 | chips 计数改为当前分类内统计；批量损耗仍为全局过期库存（按钮显示全局可损耗数量） |
+| `WasteDialog` 双击重入 / 卸载后 setState / 浮点展示 | 吸收 | 增加 submitting ref 守卫；数量展示改用共享 `formatQty` |
+| `formatQty` 五份重复实现 | 吸收 | 抽到 `src/shared/format.ts`，各页面与 `application/logs.ts` 统一引用 |
+| `wrap()` 未知异常无日志 | 吸收 | 非 AppError 先 `console.error` 再抛 |
+| `before-quit` 中 `db.close()` 无保护 | 吸收 | try/catch 记录错误后仍置空 db |
+| `sanitizeExcluded` 无长度上限 | 吸收 | 截断到 500 |
+| `MealRecommendation.missingItems` 恒为空 | 吸收 | 从领域接口 / 映射与测试中移除 |
+| i18n 小残留（日志全角冒号、统计 tooltip kcal 硬编码、英文排序 locale） | 吸收 | 增加 `logs.itemLine` / `stats.chartPoint` 字典键；名称排序按当前语言 locale |
+| 读接口错误契约不一致 | 维持现状 | `shared/ipc.ts` 契约注释已明确“写操作走 IpcResult 信封，读操作失败走 rejection 由 renderer try/catch 兜底”，不扩大改动 |
+| main 拆模块 / 组件拆分 / 表单数字草稿 / 全量 a11y / `isolate: false` / 打包 AppImage / CSP 收紧 | 暂缓 | 属重构或打包增强，当前课程交付不阻塞，记录备查 |

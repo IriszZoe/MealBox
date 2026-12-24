@@ -8,6 +8,7 @@ import {
   t,
   wasteReasonLabel
 } from '@shared/i18n'
+import { formatQty } from '@shared/format'
 
 const OP_ICONS: Record<OperationLogView['opType'], string> = {
   meal: '🍱',
@@ -21,10 +22,6 @@ function formatTime(iso: string): string {
   const date = new Date(iso)
   const pad = (value: number): string => String(value).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-function formatQty(qty: number): string {
-  return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
 }
 
 export function LogsPage({ refreshToken = 0 }: { refreshToken?: number }): React.JSX.Element {
@@ -137,7 +134,11 @@ export function LogsPage({ refreshToken = 0 }: { refreshToken?: number }): React
                     <ul className="log-items">
                       {log.detail.items.map((item) => (
                         <li key={item.itemId}>
-                          {item.name}：{formatQty(item.beforeQty)} → {formatQty(item.afterQty)}
+                          {t('logs.itemLine', {
+                            name: item.name,
+                            before: formatQty(item.beforeQty),
+                            after: formatQty(item.afterQty)
+                          })}
                         </li>
                       ))}
                     </ul>

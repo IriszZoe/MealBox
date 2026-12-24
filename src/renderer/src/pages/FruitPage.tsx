@@ -1,18 +1,17 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FruitPickView, InventoryRowView, PickFruitResponse } from '@shared/types'
 import { WasteDialog } from '../components/WasteDialog'
 import { errorText, localizeReason, t } from '@shared/i18n'
-
-function formatQty(qty: number): string {
-  return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
-}
+import { formatQty } from '@shared/format'
 
 export function FruitPage({
   showToast,
-  onDataChanged
+  onDataChanged,
+  refreshToken = 0
 }: {
   showToast: (message: string) => void
   onDataChanged: () => void
+  refreshToken?: number
 }): React.JSX.Element {
   const [loading, setLoading] = useState(false)
   const [shownIds, setShownIds] = useState<number[]>([])
@@ -20,6 +19,7 @@ export function FruitPage({
   const [confirming, setConfirming] = useState(false)
   const [openingWaste, setOpeningWaste] = useState(false)
   const [wasteTarget, setWasteTarget] = useState<InventoryRowView | null>(null)
+  const lastRefreshTokenRef = useRef(refreshToken)
 
   const fetchPick = useCallback(
     async (excludedItemIds: number[], shown: number[]) => {
@@ -40,6 +40,15 @@ export function FruitPage({
   const start = useCallback(() => {
     void fetchPick([], [])
   }, [fetchPick])
+
+  // 顶栏撤销后刷新当前水果结果（剩余库存与候选随库存恢复变化）
+  useEffect(() => {
+    if (lastRefreshTokenRef.current === refreshToken) return
+    lastRefreshTokenRef.current = refreshToken
+    if (response !== null) {
+      void fetchPick(shownIds, shownIds)
+    }
+  }, [fetchPick, refreshToken, response, shownIds])
 
   const refresh = useCallback(() => {
     const current = response?.picks[0]

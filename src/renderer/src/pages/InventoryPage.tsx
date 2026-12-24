@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ITEM_CATEGORIES, SCENES } from '@shared/constants'
 import type { InventoryRowView, UpsertItemInput } from '@shared/types'
 import { WasteDialog } from '../components/WasteDialog'
-import { categoryLabel, errorText, sceneLabel, t } from '@shared/i18n'
+import { categoryLabel, errorText, getCurrentLang, sceneLabel, t } from '@shared/i18n'
+import { formatQty } from '@shared/format'
 
 type ExpiryLabel = { text: string; className: string } | null
 
@@ -33,7 +34,10 @@ function expiryRank(row: InventoryRowView): number {
 }
 
 function compareRows(a: InventoryRowView, b: InventoryRowView, sortMode: SortMode): number {
-  if (sortMode === 'name') return a.name.localeCompare(b.name, 'zh') || a.id - b.id
+  if (sortMode === 'name') {
+    const locale = getCurrentLang() === 'en' ? 'en' : 'zh'
+    return a.name.localeCompare(b.name, locale) || a.id - b.id
+  }
   if (sortMode === 'quantity') return a.quantity - b.quantity || a.id - b.id
   return expiryRank(a) - expiryRank(b) || a.id - b.id
 }
@@ -43,10 +47,6 @@ function expiryLabel(row: InventoryRowView): ExpiryLabel {
   if (row.expiryStatus === 'today') return { text: t('inv.statusToday'), className: 'today-tag' }
   if (row.expiryStatus === 'near') return { text: t('inv.statusNear'), className: 'near-tag' }
   return null
-}
-
-function formatQty(qty: number): string {
-  return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
 }
 
 export function InventoryPage({
@@ -67,18 +67,22 @@ export function InventoryPage({
   const [search, setSearch] = useState('')
   const [sortMode, setSortMode] = useState<SortMode>('expiry')
   const [wastingExpired, setWastingExpired] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const mountedRef = useRef(true)
 
   const reload = useCallback(async () => {
     try {
       const data = await window.mealbox.getInventory()
-      if (mountedRef.current) setRows(data)
+      if (mountedRef.current) {
+        setRows(data)
+        setLoadError(null)
+      }
     } catch {
-      if (mountedRef.current) showToast(t('inv.loadFail'))
+      if (mountedRef.current) setLoadError(t('inv.loadFail'))
     } finally {
       if (mountedRef.current) setLoading(false)
     }
-  }, [showToast])
+  }, [])
 
   useEffect(() => {
     mountedRef.current = true
@@ -110,10 +114,11 @@ export function InventoryPage({
     [onDataChanged, reload, showToast]
   )
 
-  const expiredCount = rows.filter((row) => row.expiryStatus === 'expired').length
-  const todayCount = rows.filter((row) => row.expiryStatus === 'today').length
-  const nearCount = rows.filter((row) => row.expiryStatus === 'near').length
-  const lowStockCount = rows.filter((row) => row.lowStock).length
+  const categoryRows = rows.filter((row) => row.category === category)
+  const expiredCount = categoryRows.filter((row) => row.expiryStatus === 'expired').length
+  const todayCount = categoryRows.filter((row) => row.expiryStatus === 'today').length
+  const nearCount = categoryRows.filter((row) => row.expiryStatus === 'near').length
+  const lowStockCount = categoryRows.filter((row) => row.lowStock).length
   const actionableExpired = rows.filter(
     (row) => row.expiryStatus === 'expired' && row.quantity > 0
   ).length
@@ -145,8 +150,7 @@ export function InventoryPage({
   }, [actionableExpired, onDataChanged, reload, showToast, wastingExpired])
 
   const keyword = search.trim().toLowerCase()
-  const visible = rows
-    .filter((row) => row.category === category)
+  const visible = categoryRows
     .filter((row) => matchesAlertFilter(row, alertFilter))
     .filter((row) => {
       if (keyword === '') return true
@@ -230,11 +234,22 @@ export function InventoryPage({
 
       {loading ? (
         <p className="placeholder">{t('inv.loading')}</p>
+      ) : loadError !== null ? (
+        <div className="hint-bar error">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true)
+              void reload()
+            }}
+          >
+            {t('common.retry')}
+          </button>
+        </div>
       ) : visible.length === 0 ? (
         <p className="placeholder">
-          {rows.some((row) => row.category === category)
-            ? t('inv.emptyFiltered')
-            : t('inv.emptyCategory')}
+          {categoryRows.length > 0 ? t('inv.emptyFiltered') : t('inv.emptyCategory')}
         </p>
       ) : (
         <table className="inventory-table">

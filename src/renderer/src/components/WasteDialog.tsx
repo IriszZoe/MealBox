@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { WASTE_REASONS, type WasteReason } from '@shared/constants'
 import type { InventoryRowView } from '@shared/types'
 import { errorText, t, wasteReasonLabel } from '@shared/i18n'
+import { formatQty } from '@shared/format'
 
 /** 损耗弹窗（需求 5.3）：数量默认 1、原因默认坏掉、备注可选 */
 export function WasteDialog({
@@ -21,15 +22,18 @@ export function WasteDialog({
   const [reason, setReason] = useState<WasteReason>('坏掉')
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
 
   const submit = (): void => {
+    if (submittingRef.current) return
     const qty = Number(quantity)
     if (!Number.isFinite(qty) || qty <= 0) {
       showToast(t('waste.invalidQty'))
       return
     }
+    submittingRef.current = true
+    setSubmitting(true)
     void (async () => {
-      setSubmitting(true)
       try {
         const res = await window.mealbox.wasteItem({
           itemId: item.id,
@@ -41,12 +45,13 @@ export function WasteDialog({
           showToast(errorText(res.code, res.message))
           return
         }
-        showToast(t('waste.doneToast', { name: item.name, qty }))
+        showToast(t('waste.doneToast', { name: item.name, qty: formatQty(qty) }))
         onDataChanged()
         onDone()
       } catch {
         showToast(t('waste.fail'))
       } finally {
+        submittingRef.current = false
         setSubmitting(false)
       }
     })()
@@ -57,7 +62,7 @@ export function WasteDialog({
       <div className="modal">
         <h3>{t('waste.title', { icon: item.icon ?? '', name: item.name })}</h3>
         <p className="modal-sub">
-          {t('waste.current', { qty: item.quantity, unit: item.unit ?? '' })}
+          {t('waste.current', { qty: formatQty(item.quantity), unit: item.unit ?? '' })}
           {item.expiryStatus === 'expired' ? t('waste.expiredHint') : ''}
         </p>
         <label className="form-row">

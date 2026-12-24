@@ -178,7 +178,7 @@ function App(): React.JSX.Element {
         if (!cancelled) {
           setInfo(data)
           setSkin(data.skin)
-          setLang(data.lang)
+          applyLang(data.lang)
         }
       })
       .catch(() => {
@@ -187,7 +187,7 @@ function App(): React.JSX.Element {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [applyLang])
 
   useEffect(() => {
     let disposed = false
@@ -230,7 +230,6 @@ function App(): React.JSX.Element {
     void window.mealbox.closeWindow()
   }, [])
 
-  setCurrentLang(lang)
   const skinName = skinLabel(skin)
   const maximizeLabel = maximized ? t('window.restore') : t('window.maximize')
 
@@ -443,8 +442,20 @@ function App(): React.JSX.Element {
         )}
 
         <main className="content">
-          {page === 'meal' && <MealPage showToast={showToast} onDataChanged={handleDataChanged} />}
-          {page === 'fruit' && <FruitPage showToast={showToast} onDataChanged={handleDataChanged} />}
+          {page === 'meal' && (
+            <MealPage
+              showToast={showToast}
+              onDataChanged={handleDataChanged}
+              refreshToken={dataVersion}
+            />
+          )}
+          {page === 'fruit' && (
+            <FruitPage
+              showToast={showToast}
+              onDataChanged={handleDataChanged}
+              refreshToken={dataVersion}
+            />
+          )}
           {page === 'inventory' && (
             <InventoryPage
               showToast={showToast}

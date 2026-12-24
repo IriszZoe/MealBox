@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { SCENES, type Scene } from '@shared/constants'
 import type {
   RecommendMealInput,
@@ -6,17 +6,16 @@ import type {
   RecommendSnackResponse
 } from '@shared/types'
 import { errorText, localizeReason, sceneLabel, t } from '@shared/i18n'
-
-function formatQty(qty: number): string {
-  return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
-}
+import { formatQty } from '@shared/format'
 
 export function MealPage({
   showToast,
-  onDataChanged
+  onDataChanged,
+  refreshToken = 0
 }: {
   showToast: (message: string) => void
   onDataChanged: () => void
+  refreshToken?: number
 }): React.JSX.Element {
   const [scene, setScene] = useState<Scene>('随便')
   const [loading, setLoading] = useState(false)
@@ -33,6 +32,9 @@ export function MealPage({
   const [pendingItemIds, setPendingItemIds] = useState<number[]>([])
   /** 会话级“今天不想吃”排除，不落库、不触碰持久化黑名单决策 */
   const [sessionExcludedIds, setSessionExcludedIds] = useState<number[]>([])
+  /** 请求序号：丢弃过期响应，避免加载中切场景后旧推荐覆盖新场景 */
+  const requestSeq = useRef(0)
+  const lastRefreshTokenRef = useRef(refreshToken)
 
   const refreshPendingItems = useCallback(async () => {
     try {
@@ -48,26 +50,46 @@ export function MealPage({
   }, [refreshPendingItems])
 
   const fetchRecommend = useCallback(async (input: RecommendMealInput, shown: number[]) => {
+    const seq = requestSeq.current + 1
+    requestSeq.current = seq
     setLoading(true)
     setError(null)
     try {
       const data = await window.mealbox.recommendMeal(input)
+      if (seq !== requestSeq.current) return
       setResponse(data)
       setShownIds(shown)
     } catch (err) {
+      if (seq !== requestSeq.current) return
       setError(err instanceof Error ? err.message : t('error.GENERIC'))
     } finally {
-      setLoading(false)
+      if (seq === requestSeq.current) setLoading(false)
     }
   }, [])
 
   const selectScene = useCallback((item: Scene) => {
+    // 作废进行中的旧请求，防止旧场景响应回填到新场景
+    requestSeq.current += 1
+    setLoading(false)
     setScene(item)
     // 场景切换清空上一轮推荐与“换一批”累积状态，避免旧场景的排除集串到新场景
     setResponse(null)
     setShownIds([])
     setError(null)
   }, [])
+
+  // 顶栏撤销后数据版本变化：刷新补货状态，并重算当前推荐（余量与候选会随之改变）
+  useEffect(() => {
+    if (lastRefreshTokenRef.current === refreshToken) return
+    lastRefreshTokenRef.current = refreshToken
+    void refreshPendingItems()
+    if (response !== null) {
+      void fetchRecommend(
+        { scene, excludedComboIds: Array.from(new Set([...sessionExcludedIds, ...shownIds])) },
+        shownIds
+      )
+    }
+  }, [fetchRecommend, refreshPendingItems, refreshToken, response, scene, sessionExcludedIds, shownIds])
 
   const start = useCallback(() => {
     void fetchRecommend({ scene, excludedComboIds: sessionExcludedIds }, [])
@@ -117,17 +139,30 @@ export function MealPage({
       setSnack(null)
       setSnackShownIds([])
       onDataChanged()
-      // 库存已变化，保留换一批排除集刷新推荐
+      await refreshPendingItems()
+      // 库存已变化，把刚确认的菜也计入已看排除集后刷新推荐（避免 repeatFallback 时立即重推同一道）
+      const nextShown = [...shownIds, current.comboId]
       await fetchRecommend(
-        { scene, excludedComboIds: Array.from(new Set([...sessionExcludedIds, ...shownIds])) },
-        shownIds
+        { scene, excludedComboIds: Array.from(new Set([...sessionExcludedIds, ...nextShown])) },
+        nextShown
       )
     } catch {
       showToast(t('meal.confirmFail'))
     } finally {
       setConfirming(false)
     }
-  }, [confirming, current, fetchRecommend, onDataChanged, result, scene, sessionExcludedIds, showToast, shownIds])
+  }, [
+    confirming,
+    current,
+    fetchRecommend,
+    onDataChanged,
+    refreshPendingItems,
+    result,
+    scene,
+    sessionExcludedIds,
+    showToast,
+    shownIds
+  ])
 
   const openEgg = useCallback(async () => {
     setEggStage('shown')
