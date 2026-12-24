@@ -67,6 +67,16 @@ export function SettingsPage({
     }
   }, [fixedSeed, showToast])
 
+  const copyLastSeed = useCallback(async () => {
+    if (!info?.lastSeed) return
+    try {
+      await window.mealbox.copyText(info.lastSeed)
+      showToast('已复制上次抽取的 seed')
+    } catch {
+      showToast('复制失败，请稍后再试')
+    }
+  }, [info, showToast])
+
   const resetDemo = useCallback(async () => {
     if (!window.confirm('确定要清空当前数据并重新导入演示数据吗？此操作不可撤销。')) return
     setResetting(true)
@@ -120,6 +130,19 @@ export function SettingsPage({
             {savingSeed ? '保存中…' : '保存'}
           </button>
         </div>
+        {info?.lastSeed && (
+          <div className="scene-row last-seed-row">
+            <span className="placeholder">
+              上次抽取 seed：<code>{info.lastSeed}</code>
+            </span>
+            <button type="button" onClick={() => setFixedSeed(info.lastSeed ?? '')}>
+              填入
+            </button>
+            <button type="button" onClick={() => void copyLastSeed()}>
+              复制
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="page-card">

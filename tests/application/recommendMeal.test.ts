@@ -143,4 +143,24 @@ describe('recommendMeal 用例', () => {
     expect(response.result.repeatFallback).toBe(false)
     expect(response.almostReady.length).toBeGreaterThan(0)
   })
+
+  it('推荐卡包含“所需食材与做后余量”与已看 / 剩余候选计数', () => {
+    const repos = makeRepos()
+    const first = recommendMeal({ repos, clock: systemClock }, { scene: '随便' })
+    const rec = first.result.recommendations[0]
+    expect(rec.ingredients.length).toBeGreaterThan(0)
+    for (const item of rec.ingredients) {
+      expect(item.requiredQty).toBeGreaterThan(0)
+      expect(item.afterQty).toBe(
+        Math.round((item.currentQty - item.requiredQty) * 100) / 100
+      )
+      expect(item.name).not.toBe('')
+    }
+    expect(first.result.candidateCount).toBeGreaterThanOrEqual(first.result.remainingCount)
+    expect(first.result.remainingCount).toBeGreaterThanOrEqual(1)
+
+    const shown = first.result.recommendations.map((entry) => entry.comboId)
+    const next = recommendMeal({ repos, clock: systemClock }, { scene: '随便', excludedComboIds: shown })
+    expect(next.result.remainingCount).toBe(first.result.remainingCount - shown.length)
+  })
 })

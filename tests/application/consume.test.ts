@@ -9,6 +9,7 @@ import type { Repositories } from '@application/repositories'
 import { confirmMeal } from '@application/confirmMeal'
 import { undoLast } from '@application/undoLast'
 import { upsertItem } from '@application/inventory'
+import { getLastMealSeed } from '@application/logs'
 import { parseOperationPayload } from '@domain/undoPayload'
 
 const databaseDir = resolve(import.meta.dirname, '../../database')
@@ -180,6 +181,13 @@ describe('undoLast 用例', () => {
       reason: 'missing_for_recipe'
     })
     expect(repos.inventory.getStock(3)?.quantity).toBe(3)
+  })
+
+  it('getLastMealSeed 返回最近一条正餐日志的 seed（无则 null）', () => {
+    const repos = makeRepos()
+    expect(getLastMealSeed(repos)).toBeNull()
+    confirmMeal({ repos, clock: systemClock }, { comboId: 1, seed: 'seed-demo', scene: '早餐' })
+    expect(getLastMealSeed(repos)).toBe('seed-demo')
   })
 
   it('撤销 meal 日志后该菜谱恢复进推荐候选', () => {

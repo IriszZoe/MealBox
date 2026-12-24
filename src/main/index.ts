@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, screen } from 'electron'
 import { initDatabase, type MealBoxDb } from '@infrastructure/db'
 import { createRepositories, systemClock } from '@infrastructure/createRepositories'
 import type { Clock, Repositories } from '@application/repositories'
@@ -20,7 +20,7 @@ import {
   cancelPendingShopping,
   addMissingToShopping
 } from '@application/shopping'
-import { getOperationLogs, getUndoPreview } from '@application/logs'
+import { getOperationLogs, getUndoPreview, getLastMealSeed } from '@application/logs'
 import { getStats } from '@application/stats'
 import { updateSettings } from '@application/updateSettings'
 import { resetDemoData } from '@application/resetDemoData'
@@ -216,7 +216,8 @@ function registerIpcHandlers(clock: Clock): void {
       slogan: APP_SLOGAN,
       version: app.getVersion(),
       dbPath: databasePath,
-      skin: readSkin()
+      skin: readSkin(),
+      lastSeed: repos ? getLastMealSeed(repos) : null
     }
   })
 
@@ -371,6 +372,10 @@ function registerIpcHandlers(clock: Clock): void {
     resetDemoData(requireRepos())
     return null
   }))
+
+  ipcMain.handle(IPC.CLIPBOARD_WRITE, (_event, text: unknown) => {
+    if (typeof text === 'string') clipboard.writeText(text)
+  })
 
   // 无边框窗口的自绘标题栏控制
   ipcMain.handle(IPC.WINDOW_MINIMIZE, (event) => {

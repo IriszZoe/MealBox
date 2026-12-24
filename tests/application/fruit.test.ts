@@ -68,6 +68,18 @@ describe('pickFruit 用例', () => {
     expect(exhausted.picks).toEqual([])
     expect(exhausted.exhausted).toBe(true)
   })
+
+  it('返回候选总数、剩余库存与单位', () => {
+    const repos = makeRepos()
+    const response = pickFruit({ repos, clock: systemClock }, {})
+    const pick = response.picks[0]
+    expect(response.candidateCount).toBeGreaterThanOrEqual(response.picks.length)
+    expect(pick.remainingQty).toBe(repos.inventory.getStock(pick.itemId)?.quantity)
+    expect(pick).toHaveProperty('unit')
+    const next = pickFruit({ repos, clock: systemClock }, { excludedItemIds: [pick.itemId] })
+    expect(next.candidateCount).toBe(response.candidateCount)
+    expect(next.picks.map((entry) => entry.itemId)).not.toContain(pick.itemId)
+  })
 })
 
 describe('confirmFruit 用例', () => {
@@ -359,6 +371,14 @@ describe('设置与日志用例', () => {
     expect(logs[1].opType).toBe('meal')
     expect(logs[1].summary).toBe('番茄炒蛋')
     expect(logs.every((entry) => entry.undone === false)).toBe(true)
+    expect(logs[0].detail?.items[0]).toMatchObject({
+      itemId: 30,
+      name: '香蕉',
+      beforeQty: 2,
+      afterQty: 1
+    })
+    expect(logs[0].detail?.reason).toBe('过期')
+    expect(logs[1].detail?.totalCalories).toBeGreaterThan(0)
     expect(getUndoPreview(repos)).toMatchObject({
       logId: logs[0].id,
       opType: 'waste',

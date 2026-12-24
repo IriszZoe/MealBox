@@ -1002,3 +1002,82 @@ body {
 .stats-dot {
   fill: var(--accent);
 }
+
+/* ===== Phase 4：日志详情 / 食材余量 / 上次 seed ===== */
+
+.logs-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.log-undoable-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.logs-list .log-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.log-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.log-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.log-detail-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.log-items {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.ingredient-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text);
+}
+
+.ingredient-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.last-seed-row {
+  margin-top: 12px;
+}
+
+.last-seed-row code {
+  color: var(--text);
+}

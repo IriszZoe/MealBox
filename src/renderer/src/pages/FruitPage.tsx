@@ -2,6 +2,10 @@ import { useCallback, useState } from 'react'
 import type { FruitPickView, InventoryRowView, PickFruitResponse } from '@shared/types'
 import { WasteDialog } from '../components/WasteDialog'
 
+function formatQty(qty: number): string {
+  return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
+}
+
 export function FruitPage({
   showToast,
   onDataChanged
@@ -114,6 +118,9 @@ export function FruitPage({
             </div>
           </div>
           <div className="reason-chips">
+            <span className="reason-chip">
+              剩余库存 {formatQty(current.remainingQty)} {current.unit ?? ''}
+            </span>
             {current.reason.map((reason) => (
               <span key={reason} className="reason-chip">
                 {reason}
@@ -136,6 +143,10 @@ export function FruitPage({
               {openingWaste ? '加载中…' : '损耗'}
             </button>
           </div>
+          <p className="placeholder">
+            共 {response?.candidateCount ?? 0} 个候选，换一批还可看{' '}
+            {Math.max(0, (response?.picks.length ?? 0) - 1)} 个。
+          </p>
         </section>
       )}
 

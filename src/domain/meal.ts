@@ -76,6 +76,10 @@ export interface MealRecommendResult {
   /** “换一批”把当前候选全部排除时为 true，UI 提示换完了 */
   refreshExhausted: boolean
   recommendations: MealRecommendation[]
+  /** 去重降级后、排除已看之前的候选总数 */
+  candidateCount: number
+  /** 排除已看后剩余可展示候选数（含当前条） */
+  remainingCount: number
 }
 
 /** 正餐推荐：候选过滤 + 7 天去重降级链 + 打分排序 + 同分 seed 打乱 */
@@ -95,7 +99,14 @@ export function recommendMealCombos(input: MealRecommendInput): MealRecommendRes
   // 库存本身无可做菜谱时不进入去重降级链（决策 1.4）：repeatFallback 的语义
   // 是“本周已吃过”，空库存应提示看“差一点能做”列表，不能误报成重复。
   if (satisfiable.length === 0) {
-    return { dedupLevel: 'week', repeatFallback: false, refreshExhausted: false, recommendations: [] }
+    return {
+      dedupLevel: 'week',
+      repeatFallback: false,
+      refreshExhausted: false,
+      recommendations: [],
+      candidateCount: 0,
+      remainingCount: 0
+    }
   }
 
   let dedupLevel: DedupLevel = 'week'
@@ -145,7 +156,9 @@ export function recommendMealCombos(input: MealRecommendInput): MealRecommendRes
     dedupLevel,
     repeatFallback: dedupLevel === 'fallback',
     refreshExhausted,
-    recommendations
+    recommendations,
+    candidateCount: beforeExclusion,
+    remainingCount: candidates.length
   }
 }
 

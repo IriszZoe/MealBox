@@ -53,6 +53,7 @@ export const IPC = {
   SETTINGS_GET: 'settings:get',
   SETTINGS_UPDATE: 'settings:update',
   DEMO_RESET: 'demo:reset',
+  CLIPBOARD_WRITE: 'clipboard:write',
   WINDOW_MINIMIZE: 'window:minimize',
   WINDOW_TOGGLE_MAXIMIZE: 'window:toggleMaximize',
   WINDOW_CLOSE: 'window:close',
@@ -91,6 +92,7 @@ export interface MealBoxApi {
   getSettings(): Promise<Settings>
   updateSettings(input: UpdateSettingsInput): Promise<IpcResult<null>>
   resetDemoData(): Promise<IpcResult<null>>
+  copyText(text: string): Promise<void>
   minimizeWindow(): Promise<void>
   toggleMaximizeWindow(): Promise<boolean>
   closeWindow(): Promise<void>

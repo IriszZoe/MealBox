@@ -26,6 +26,7 @@ const api: MealBoxApi = {
   getSettings: () => ipcRenderer.invoke(IPC.SETTINGS_GET),
   updateSettings: (input) => ipcRenderer.invoke(IPC.SETTINGS_UPDATE, input),
   resetDemoData: () => ipcRenderer.invoke(IPC.DEMO_RESET),
+  copyText: (text) => ipcRenderer.invoke(IPC.CLIPBOARD_WRITE, text),
   minimizeWindow: () => ipcRenderer.invoke(IPC.WINDOW_MINIMIZE),
   toggleMaximizeWindow: () => ipcRenderer.invoke(IPC.WINDOW_TOGGLE_MAXIMIZE),
   closeWindow: () => ipcRenderer.invoke(IPC.WINDOW_CLOSE),

@@ -6,6 +6,8 @@ export interface AppInfo {
   version: string
   dbPath: string
   skin: SkinId
+  /** 最近一条正餐日志记录的抽取 seed（无则 null），方便设置页复现 */
+  lastSeed: string | null
 }
 
 export interface Item {
@@ -73,6 +75,17 @@ export interface Settings {
   lastScene: Scene
 }
 
+/** 正餐 / 彩蛋推荐卡的所需食材与做后余量 */
+export interface MealIngredientView {
+  itemId: number
+  name: string
+  unit: string | null
+  requiredQty: number
+  currentQty: number
+  afterQty: number
+  expiryStatus: ExpiryStatusView
+}
+
 /** 正餐推荐卡（IPC 输出，不含内部打分） */
 export interface MealRecommendationView {
   comboId: number
@@ -80,6 +93,7 @@ export interface MealRecommendationView {
   reason: string[]
   calories: number
   stepsText: string | null
+  ingredients: MealIngredientView[]
 }
 
 export interface RecommendMealResult {
@@ -91,6 +105,10 @@ export interface RecommendMealResult {
   refreshExhausted: boolean
   /** 本次随机种子（fixedSeed 或现场生成），随日志记录 */
   seed: string
+  /** 去重降级后、排除已看之前的候选总数（用于换一批的已看 / 剩余计数） */
+  candidateCount: number
+  /** 排除已看后剩余可展示候选数（含当前条） */
+  remainingCount: number
 }
 
 export interface MissingItemView {
@@ -179,6 +197,9 @@ export interface FruitPickView {
   icon: string | null
   calories: number
   reason: string[]
+  /** 当前库存剩余量（用于结果卡展示） */
+  remainingQty: number
+  unit: string | null
 }
 
 export interface PickFruitInput {
@@ -190,6 +211,8 @@ export interface PickFruitResponse {
   picks: FruitPickView[]
   exhausted: boolean
   seed: string
+  /** 当前满足条件的水果候选总数（用于剩余候选提示） */
+  candidateCount: number
 }
 
 export interface ConfirmFruitInput {
@@ -275,6 +298,21 @@ export interface AddMissingToShoppingResult {
   added: MissingItemView[]
 }
 
+export interface OperationLogItemView {
+  itemId: number
+  name: string
+  beforeQty: number
+  afterQty: number
+}
+
+export interface OperationLogDetail {
+  items: OperationLogItemView[]
+  scene: string | null
+  seed: string | null
+  reason: string | null
+  totalCalories: number
+}
+
 export interface OperationLogView {
   id: number
   opType: OpType
@@ -282,6 +320,7 @@ export interface OperationLogView {
   note: string | null
   createdAt: string
   undone: boolean
+  detail: OperationLogDetail | null
 }
 
 /** 顶栏撤销摘要：最近一条未撤销日志的 id、类型与摘要（不提供任选一条撤销） */

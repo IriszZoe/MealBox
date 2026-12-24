@@ -14,9 +14,13 @@ export function pickFruit(
   const settings = getSettings(repos.settings)
   const seed = normalizeSeed(settings.fixedSeed) ?? generateSeed()
 
+  const items = repos.items.listItems()
+  const inventory = repos.inventory.listStock()
+  const itemsById = new Map(items.map((item) => [item.id, item]))
+  const stockByItem = new Map(inventory.map((line) => [line.itemId, line]))
   const result = pickFruits({
-    items: repos.items.listItems(),
-    inventory: repos.inventory.listStock(),
+    items,
+    inventory,
     favorites: repos.favorites.listFavoriteIds(),
     now: clock.now(),
     seed,
@@ -29,9 +33,12 @@ export function pickFruit(
       name: pick.name,
       icon: pick.icon,
       calories: pick.calories,
-      reason: pick.reason
+      reason: pick.reason,
+      remainingQty: stockByItem.get(pick.itemId)?.quantity ?? 0,
+      unit: itemsById.get(pick.itemId)?.unit ?? null
     })),
     exhausted: result.exhausted,
-    seed
+    seed,
+    candidateCount: result.candidateCount
   }
 }

@@ -27,6 +27,8 @@ export interface PickFruitResult {
   picks: FruitPick[]
   /** “换一批”把候选全部排除时为 true，UI 提示抽完了 */
   exhausted: boolean
+  /** 满足条件的水果候选总数（不含排除集） */
+  candidateCount: number
 }
 
 /**
@@ -74,5 +76,5 @@ export function pickFruits(input: PickFruitInput): PickFruitResult {
       b.score - a.score ||
       seededTiebreak(input.seed, a.itemId, 'fruit') - seededTiebreak(input.seed, b.itemId, 'fruit')
   )
-  return { picks: sorted, exhausted }
+  return { picks: sorted, exhausted, candidateCount: candidates.length }
 }

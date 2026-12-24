@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { SCENES, type Scene } from '@shared/constants'
 import type {
   RecommendMealInput,
@@ -29,6 +29,22 @@ export function MealPage({
   const [confirming, setConfirming] = useState(false)
   const [confirmingSnack, setConfirmingSnack] = useState(false)
   const [addingId, setAddingId] = useState<number | null>(null)
+  const [pendingItemIds, setPendingItemIds] = useState<number[]>([])
+  /** 会话级“今天不想吃”排除，不落库、不触碰持久化黑名单决策 */
+  const [sessionExcludedIds, setSessionExcludedIds] = useState<number[]>([])
+
+  const refreshPendingItems = useCallback(async () => {
+    try {
+      const data = await window.mealbox.getShoppingList()
+      setPendingItemIds(data.pending.map((item) => item.itemId))
+    } catch {
+      // 查询失败保留当前状态
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshPendingItems()
+  }, [refreshPendingItems])
 
   const fetchRecommend = useCallback(async (input: RecommendMealInput, shown: number[]) => {
     setLoading(true)
@@ -53,17 +69,30 @@ export function MealPage({
   }, [])
 
   const start = useCallback(() => {
-    void fetchRecommend({ scene }, [])
-  }, [fetchRecommend, scene])
+    void fetchRecommend({ scene, excludedComboIds: sessionExcludedIds }, [])
+  }, [fetchRecommend, scene, sessionExcludedIds])
 
   const refresh = useCallback(() => {
     const current = response?.result.recommendations[0]
     if (!current) return
-    void fetchRecommend({ scene, excludedComboIds: [...shownIds, current.comboId] }, [
-      ...shownIds,
-      current.comboId
-    ])
-  }, [fetchRecommend, response, scene, shownIds])
+    const nextShown = [...shownIds, current.comboId]
+    void fetchRecommend(
+      { scene, excludedComboIds: Array.from(new Set([...sessionExcludedIds, ...nextShown])) },
+      nextShown
+    )
+  }, [fetchRecommend, response, scene, sessionExcludedIds, shownIds])
+
+  const dislike = useCallback(() => {
+    const current = response?.result.recommendations[0]
+    if (!current || loading) return
+    const nextSession = Array.from(new Set([...sessionExcludedIds, current.comboId]))
+    setSessionExcludedIds(nextSession)
+    const nextShown = [...shownIds, current.comboId]
+    void fetchRecommend(
+      { scene, excludedComboIds: Array.from(new Set([...nextSession, ...nextShown])) },
+      nextShown
+    )
+  }, [fetchRecommend, loading, response, scene, sessionExcludedIds, shownIds])
 
   const result = response?.result
   const current = result?.recommendations[0] ?? null
@@ -88,13 +117,16 @@ export function MealPage({
       setSnackShownIds([])
       onDataChanged()
       // 库存已变化，保留换一批排除集刷新推荐
-      await fetchRecommend({ scene, excludedComboIds: shownIds }, shownIds)
+      await fetchRecommend(
+        { scene, excludedComboIds: Array.from(new Set([...sessionExcludedIds, ...shownIds])) },
+        shownIds
+      )
     } catch {
       showToast('确认做菜失败，请稍后再试')
     } finally {
       setConfirming(false)
     }
-  }, [confirming, current, fetchRecommend, onDataChanged, result, scene, showToast, shownIds])
+  }, [confirming, current, fetchRecommend, onDataChanged, result, scene, sessionExcludedIds, showToast, shownIds])
 
   const openEgg = useCallback(async () => {
     setEggStage('shown')
@@ -165,13 +197,14 @@ export function MealPage({
             : '这道菜现在不缺料了'
         )
         onDataChanged()
+        await refreshPendingItems()
       } catch {
         showToast('加入补货清单失败，请稍后再试')
       } finally {
         setAddingId(null)
       }
     },
-    [addingId, onDataChanged, showToast]
+    [addingId, onDataChanged, refreshPendingItems, showToast]
   )
 
   return (
@@ -224,6 +257,27 @@ export function MealPage({
               </span>
             ))}
           </div>
+          {current.ingredients.length > 0 && (
+            <details className="steps">
+              <summary>所需食材与做后余量</summary>
+              <ul className="ingredient-list">
+                {current.ingredients.map((item) => (
+                  <li key={item.itemId}>
+                    <span>
+                      {item.name} × {formatQty(item.requiredQty)}
+                    </span>
+                    <span className="placeholder">
+                      现有 {formatQty(item.currentQty)}
+                      {item.unit ?? ''} → 做后余 {formatQty(item.afterQty)}
+                      {item.unit ?? ''}
+                    </span>
+                    {item.expiryStatus === 'today' && <span className="today-tag">今天到期</span>}
+                    {item.expiryStatus === 'near' && <span className="near-tag">临期</span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {current.stepsText !== null && (
             <details className="steps">
               <summary>查看做法</summary>
@@ -234,6 +288,9 @@ export function MealPage({
             <button type="button" onClick={refresh} disabled={loading}>
               换一批
             </button>
+            <button type="button" onClick={dislike} disabled={loading}>
+              今天不想吃
+            </button>
             <button
               type="button"
               className="primary-button"
@@ -243,6 +300,10 @@ export function MealPage({
               {confirming ? '确认中…' : '确认做菜'}
             </button>
           </div>
+          <p className="placeholder">
+            已看 {shownIds.length + 1} 道，换一批还可看{' '}
+            {Math.max(0, (result?.remainingCount ?? 0) - 1)} 道。
+          </p>
         </section>
       )}
 
@@ -310,32 +371,40 @@ export function MealPage({
           <p className="placeholder">所有菜谱的食材都齐了，直接抽正餐吧。</p>
         ) : (
           <ul className="almost-list">
-            {almostReady.map((entry) => (
-              <li key={entry.comboId} className="almost-item">
-                <span className="almost-name">{entry.name}</span>
-                <span className="almost-detail">
-                  {entry.missing.map((item) => (
-                    <span key={item.itemId} className="missing-tag">
-                      缺 {item.itemName} × {formatQty(item.missingQty)}
-                    </span>
-                  ))}
-                  {entry.expired.map((item) => (
-                    <span key={item.itemId} className="expired-tag">
-                      {item.itemName}已过期，请损耗
-                    </span>
-                  ))}
-                </span>
-                {entry.missing.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={addingId !== null}
-                    onClick={() => void addMissingToShopping(entry.comboId)}
-                  >
-                    {addingId === entry.comboId ? '加入中…' : '加入补货清单'}
-                  </button>
-                )}
-              </li>
-            ))}
+            {almostReady.map((entry) => {
+              const allInShopping =
+                entry.missing.length > 0 &&
+                entry.missing.every((item) => pendingItemIds.includes(item.itemId))
+              return (
+                <li key={entry.comboId} className="almost-item">
+                  <span className="almost-name">{entry.name}</span>
+                  <span className="almost-detail">
+                    {entry.missing.map((item) => (
+                      <span key={item.itemId} className="missing-tag">
+                        缺 {item.itemName} × {formatQty(item.missingQty)}
+                      </span>
+                    ))}
+                    {entry.expired.map((item) => (
+                      <span key={item.itemId} className="expired-tag">
+                        {item.itemName}已过期，请损耗
+                      </span>
+                    ))}
+                  </span>
+                  {entry.missing.length > 0 &&
+                    (allInShopping ? (
+                      <span className="reason-chip">已在补货清单</span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={addingId !== null}
+                        onClick={() => void addMissingToShopping(entry.comboId)}
+                      >
+                        {addingId === entry.comboId ? '加入中…' : '加入补货清单'}
+                      </button>
+                    ))}
+                </li>
+              )
+            })}
           </ul>
         )}
       </section>
