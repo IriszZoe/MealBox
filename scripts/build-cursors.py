@@ -7,6 +7,7 @@
   禁止类用暖红描边；动画光标 wait/progress 只保留第一帧（避免 9MB 体积，且静态即可）
 - 仅用 Python 标准库；生成结果提交到仓库，运行时不需要系统依赖。
 """
+import math
 import os
 import shutil
 import struct
@@ -23,6 +24,8 @@ DANGER_OUTLINE = (0xA3, 0x3A, 0x3A)
 
 DANGER_CURSORS = {'not-allowed', 'no-drop'}
 ANIMATED_THIN = {'wait', 'progress'}
+# Adwaita 最小图块为 24px；补充更小的名义尺寸，避免缩小光标时被放大到 24px
+DERIVED_SIZES = (12, 16, 20, 32)
 
 
 def scheme_for(name):
@@ -91,6 +94,52 @@ def recolor_pixels(pixels, fill, outline):
     return out
 
 
+def scale_image(src, size):
+    """对预乘 ARGB 图像做面积平均缩小，生成小尺寸图块。"""
+    sw, sh = src['width'], src['height']
+    pixels = src['pixels']
+    out = []
+    for y in range(size):
+        y0, y1 = y * sh / size, (y + 1) * sh / size
+        for x in range(size):
+            x0, x1 = x * sw / size, (x + 1) * sw / size
+            sa = sr = sg = sb = wsum = 0.0
+            for sy in range(int(y0), min(sh, math.ceil(y1))):
+                wy = min(sy + 1, y1) - max(sy, y0)
+                if wy <= 0:
+                    continue
+                for sx in range(int(x0), min(sw, math.ceil(x1))):
+                    wx = min(sx + 1, x1) - max(sx, x0)
+                    if wx <= 0:
+                        continue
+                    w = wx * wy
+                    p = pixels[sy * sw + sx]
+                    sa += ((p >> 24) & 0xFF) * w
+                    sr += ((p >> 16) & 0xFF) * w
+                    sg += ((p >> 8) & 0xFF) * w
+                    sb += (p & 0xFF) * w
+                    wsum += w
+            if wsum == 0:
+                out.append(0)
+                continue
+            a = min(255, round(sa / wsum))
+            r = min(a, round(sr / wsum))
+            g = min(a, round(sg / wsum))
+            b = min(a, round(sb / wsum))
+            out.append((a << 24) | (r << 16) | (g << 8) | b)
+    return {
+        'subtype': size,
+        'nominal': size,
+        'version': src['version'],
+        'width': size,
+        'height': size,
+        'xhot': max(0, min(size - 1, round(src['xhot'] * size / sw))),
+        'yhot': max(0, min(size - 1, round(src['yhot'] * size / sh))),
+        'delay': src['delay'],
+        'pixels': out,
+    }
+
+
 def write_xcursor(path, images):
     ntoc = len(images)
     header = struct.pack('<4sIII', b'Xcur', 16, 0x00010000, ntoc)
@@ -146,6 +195,13 @@ def main():
         fill, outline = scheme_for(entry.name)
         for img in images:
             img['pixels'] = recolor_pixels(img['pixels'], fill, outline)
+        # 基于最大的 96px 图块补充小尺寸图块（12/16/20/32），缩小光标时保持清晰
+        largest = max(images, key=lambda img: img['width'])
+        existing = {img['nominal'] for img in images}
+        for size in DERIVED_SIZES:
+            if size not in existing:
+                images.append(scale_image(largest, size))
+        images.sort(key=lambda img: img['nominal'])
         write_xcursor(dst, images)
 
     with open(os.path.join(OUT_ROOT, THEME, 'index.theme'), 'w', encoding='utf-8') as f:

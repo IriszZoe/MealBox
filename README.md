@@ -122,7 +122,7 @@ sudo bash scripts/install-wslg-entry.sh
 | `MEALBOX_DB_PATH` | 未设置 | 数据库文件路径，优先级高于 `DB_PATH`（E2E 用临时库即通过它） |
 | `MEALBOX_DISABLE_WAYLAND` | 未设置 | 设为 `1` 时禁用自动以原生 Wayland 重启（排查窗口问题时可用） |
 | `MEALBOX_SCALE_FACTOR` | 未设置 | 例如 `2`；设置 `force-device-scale-factor` 让高分屏按对应倍率原生渲染 |
-| `MEALBOX_CURSOR_SIZE` | `12` | 启动时设置 `XCURSOR_SIZE` / `WAYLAND_CURSOR_SIZE`，让 WSLg 200% 缩放下光标保持约 24px |
+| `MEALBOX_CURSOR_SIZE` | `10` | 启动时设置 `XCURSOR_SIZE` / `WAYLAND_CURSOR_SIZE`，让 WSLg 200% 缩放下光标保持约 20px |
 
 `.env` 只在进程环境变量缺失时补值（不覆盖已存在的环境变量）。
 
