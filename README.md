@@ -58,6 +58,7 @@ MealBox/
 - **系统**：WSL2（Ubuntu）+ WSLg 桌面会话；开发与验证环境为 WSL 图形桌面（`WAYLAND_DISPLAY` 或 `DISPLAY` 可用）。
 - **Node.js / npm**：已验证 Node.js v22（LTS）+ npm 10。
 - **图形依赖**：Electron 运行库见下文“Electron 二进制与运行库准备”。
+- **无需登录**：本地单机工具，不设账号，也没有演示账号，打开即可使用。
 
 ## 安装依赖
 
@@ -198,6 +199,7 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 - Dogfood 记录：`docs/dogfood.md`
 - 课时 9 Review：`docs/review.md`
 - 问答文档：`docs/qa.md`
+- 交付检查清单：`docs/checklist.md`
 - 路线图：`plans/00-roadmap.md`
 
 ## 已知限制与交付备注

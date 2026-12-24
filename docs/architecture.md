@@ -118,7 +118,8 @@ MealBox/
 │  ├─ dogfood.md
 │  ├─ decisions.md
 │  ├─ review.md
-│  └─ qa.md
+│  ├─ qa.md
+│  └─ checklist.md
 ├─ plans/
 │  └─ 00-roadmap.md
 ├─ src/
