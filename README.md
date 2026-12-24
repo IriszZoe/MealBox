@@ -201,6 +201,7 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 - 问答文档：`docs/qa.md`
 - 交付检查清单：`docs/checklist.md`
 - 路线图：`plans/00-roadmap.md`
+- 后续功能增强方案：`plans/01-功能增强方案.md`
 
 ## 已知限制与交付备注
 
