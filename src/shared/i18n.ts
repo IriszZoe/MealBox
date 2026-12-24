@@ -57,7 +57,7 @@ const zh = {
   'meal.noCookable': '库存里还没有可用的食材，先去库存管理录入一些吧。',
   'meal.error': '推荐失败：{error}',
   'meal.repeatFallback': '本周菜谱基本吃过了，这次可能重复。',
-  'meal.exhausted': '候选都展示完了，换一批没有新菜啦。',
+  'meal.exhausted': '候选都展示完了，再点一次会重新开始一轮推荐。',
   'meal.recommendCard': '推荐卡',
   'meal.calories': '约 {calories} kcal',
   'meal.steps': '查看做法',
@@ -346,7 +346,7 @@ const en: Record<TranslationKey, string> = {
   'meal.noCookable': 'No ingredients available; add some in Inventory first.',
   'meal.error': 'Recommendation failed: {error}',
   'meal.repeatFallback': 'Most recipes were eaten this week; this may repeat.',
-  'meal.exhausted': 'No more candidates to show.',
+  'meal.exhausted': 'No more candidates; click again to start a new round.',
   'meal.recommendCard': 'Recommendation',
   'meal.calories': 'About {calories} kcal',
   'meal.steps': 'View steps',
@@ -591,8 +591,8 @@ const en: Record<TranslationKey, string> = {
 export const MESSAGES: Record<Lang, Record<TranslationKey, string>> = { zh, en }
 
 const SCENE_LABELS: Record<Lang, Record<Scene, string>> = {
-  zh: { 追剧: '追剧', 加班: '加班', 早餐: '早餐', 待客: '待客', 随便: '随便' },
-  en: { 追剧: 'Binge', 加班: 'Overtime', 早餐: 'Breakfast', 待客: 'Guests', 随便: 'Anything' }
+  zh: { 追剧: '追剧', 加班: '加班', 早餐: '早餐', 午餐: '午餐', 晚餐: '晚餐', 待客: '待客', 随便: '随便' },
+  en: { 追剧: 'Binge', 加班: 'Overtime', 早餐: 'Breakfast', 午餐: 'Lunch', 晚餐: 'Dinner', 待客: 'Guests', 随便: 'Anything' }
 }
 
 const SKIN_LABELS: Record<Lang, Record<SkinId, string>> = {

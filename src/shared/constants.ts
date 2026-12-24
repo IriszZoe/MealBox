@@ -13,7 +13,7 @@ export type ComboType = (typeof COMBO_TYPES)[number]
 export const OP_TYPES = ['meal', 'snack', 'fruit', 'waste', 'restock'] as const
 export type OpType = (typeof OP_TYPES)[number]
 
-export const SCENES = ['追剧', '加班', '早餐', '待客', '随便'] as const
+export const SCENES = ['早餐', '午餐', '晚餐', '追剧', '加班', '待客', '随便'] as const
 export type Scene = (typeof SCENES)[number]
 
 export const SKINS = [

@@ -6,7 +6,7 @@
 
 ## 功能一览
 
-- **正餐盲盒**：选场景（追剧 / 加班 / 早餐 / 待客 / 随便）→ 从库存可做的菜谱中推荐 → 查看推荐理由、卡路里合计、所需食材与做后余量、文字做法 → 换一批（显示已看 / 剩余候选数）/ 今天不想吃（会话级排除）/ 确认做菜扣库存；页面下方“差一点能做”列出缺料菜谱，已加入补货的显示“已在补货清单”。
+- **正餐盲盒**：选场景（早餐 / 午餐 / 晚餐 / 追剧 / 加班 / 待客 / 随便）→ 具体场景优先在带该标签的可做菜谱里推荐（无匹配才回退全部），并按得分权重 + seed 加权随机抽取首选；同一场景本轮内不重复展示，全部看过后自动开启新一轮 → 查看推荐理由、卡路里合计、所需食材与做后余量、文字做法 → 换一批（显示已看 / 剩余候选数）/ 今天不想吃（会话级排除）/ 确认做菜扣库存；页面下方“差一点能做”列出缺料菜谱，已加入补货的显示“已在补货清单”。
 - **餐后彩蛋**：正餐确认后可选抽零食 / 水果组合（不强制），支持换一批、确认吃掉、关闭。
 - **水果盲盒**：独立入口随时抽一个水果，临期与偏爱优先、换一批不重复；结果卡显示剩余库存与候选数，可确认吃掉，也可直接在结果卡损耗。
 - **库存管理**：食材 / 零食 / 水果三分类；状态筛选 chips（已过期 / 今天到期 / 临期 / 低库存）、搜索名称或场景标签、排序（临期优先 / 名称 / 数量）、一键损耗全部过期（确认，可撤销）；新增 / 编辑（含场景标签）、状态标签、偏爱星标、损耗弹窗。
@@ -155,7 +155,7 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 |---|---|
 | `npm run lint` | ESLint 检查（含分层 import 限制：`src/domain` / `src/application` / `src/renderer` 等） |
 | `npm run typecheck` | `tsc --noEmit` 检查 node 侧与 web 侧两个工程 |
-| `npm test` | Vitest 单元测试：18 个测试文件、153 条用例（domain / application / infrastructure） |
+| `npm test` | Vitest 单元测试：18 个测试文件、157 条用例（domain / application / infrastructure） |
 | `npm run test:e2e` | 先构建再运行 Playwright Electron 端到端测试：7 个 spec、20 条（smoke 14 + persistence 1 + reset 1 + inventory 1 + stats 1 + enhancements 1 + i18n 1），需要 WSLg 图形会话 |
 | `npm run package` | 构建并打包 Linux 解包目录到 `release/linux-unpacked/mealbox`；`build` 配置了 `electronDist` 指向本地 `node_modules/electron/dist` 且 `npmRebuild: false`，不依赖网络下载 Electron，也不需要 `make` |
 | `npm run dist` | 同 `electron-builder`（当前 `linux.target` 为 `dir`，输出与 `package` 相同的解包目录） |
@@ -195,7 +195,7 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 | 自动提醒 | 1 | `src/application/inventory.ts`（`getAlerts`）、`src/renderer/src/App.tsx`（顶栏 🔔 徽章）、`InventoryPage.tsx`（状态 chips / 搜索 / 排序 / 一键损耗过期）；`tests/application/fruit.test.ts`；E2E `tests/e2e/inventory.spec.ts` |
 | 中英文界面切换（i18n） | 1 | `src/shared/i18n.ts`、`src/application/settings.ts`（`lang`）、`src/renderer/src/App.tsx`（顶栏语言下拉）；`tests/application/i18n.test.ts`、`settings.test.ts`；E2E `tests/e2e/i18n.spec.ts` |
 | 内容完整性（不单独折算） | — | 库存管理 / 补货 / 入库与取消 / 批量损耗过期（`inventory.ts`、`shopping.ts`、`wasteItem.ts`、`tests/application/shopping.test.ts`、`fruit.test.ts`）；卡路里合计（`domain/calories.ts` + 单测）；文字做法与缺料（`domain/meal.ts`、`getAlmostReadyCombos`）；临期优先与过期只能损耗（`domain/time.ts`、`rules.md` 第 3 节）；偏爱（`favoriteRepository.ts`、`tests/domain/meal.test.ts`）；损耗（`wasteItem.ts`、E2E 损耗用例）；记录详情（`logs.ts`、`tests/application/fruit.test.ts`）；正餐食材余量 / 候选计数 / 会话不想吃、水果剩余库存、设置上次 seed（`tests/e2e/enhancements.spec.ts`） |
-| 工程与交付 | — | `docs/requirements.md`、`architecture.md`、`layers.md`、`database.md`、`rules.md`、`decisions.md`、`dogfood.md`、`review.md`、`qa.md`、`checklist.md`、`plans/01-功能增强方案.md`；Git 历史 45+ 次提交；`npm run lint` / `typecheck` / `test`（153）/ `test:e2e`（20）；`database/*.sql`；本 README |
+| 工程与交付 | — | `docs/requirements.md`、`architecture.md`、`layers.md`、`database.md`、`rules.md`、`decisions.md`、`dogfood.md`、`review.md`、`qa.md`、`checklist.md`、`plans/01-功能增强方案.md`；Git 历史 45+ 次提交；`npm run lint` / `typecheck` / `test`（157）/ `test:e2e`（20）；`database/*.sql`；本 README |
 ## 文档索引
 
 - 需求与验收：`docs/requirements.md`、`docs/rules.md`

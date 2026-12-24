@@ -102,7 +102,7 @@ AI 在 Web / TS 生态生成质量高；Playwright 原生支持 Electron E2E；V
 
 **Q23：自动化测试怎么分布？各有多少条？**
 
-- Vitest（`tests/domain`、`tests/application`、`tests/infrastructure`）：18 个文件 153 条用例，覆盖推荐 / 抽取 / 卡路里 / 临期 / 撤销 payload / 统计聚合纯函数，事务与仓储（临时 SQLite，含 schema v1→v2 迁移），推荐 / 消耗 / 彩蛋 / 水果 / 损耗 / 批量损耗过期 / 设置 / 补货入库与取消 / 统计 / 日志详情与撤销摘要 / 推荐食材余量与候选计数 / 水果剩余库存 / 上次 seed / i18n 字典与本地化（zh/en key 一致、错误码映射、理由与摘要模板）等。
+- Vitest（`tests/domain`、`tests/application`、`tests/infrastructure`）：18 个文件 157 条用例，覆盖推荐 / 抽取 / 卡路里 / 临期 / 撤销 payload / 统计聚合纯函数，事务与仓储（临时 SQLite，含 schema v1→v2 迁移），推荐 / 消耗 / 彩蛋 / 水果 / 损耗 / 批量损耗过期 / 设置 / 补货入库与取消 / 统计 / 日志详情与撤销摘要 / 推荐食材余量与候选计数 / 水果剩余库存 / 上次 seed / i18n 字典与本地化（zh/en key 一致、错误码映射、理由与摘要模板）等。
 - Playwright Electron E2E（`tests/e2e`）：20 条、7 个 spec。`smoke.spec.ts` 14 条覆盖启动、正餐推荐 / 换一批 / 确认 + 彩蛋 + 撤销、水果抽取 / 确认 / 损耗、库存损耗与新增编辑（场景标签）、皮肤（设置页与顶栏徽章）、标题栏按钮、固定种子、加入补货 / 已买到入库与撤销、操作记录页内撤销即时刷新；`persistence.spec.ts` 1 条验证重启持久化；`reset.spec.ts` 1 条验证重新导入演示数据；`inventory.spec.ts` 1 条覆盖提醒徽章、库存筛选搜索排序、一键损耗过期并撤销；`stats.spec.ts` 1 条覆盖统计页 7/30 天；`enhancements.spec.ts` 1 条覆盖 Phase 4 增强；`i18n.spec.ts` 1 条覆盖中英文切换与重启持久化。
 - 另有 lint、typecheck、SQL 空库还原、打包版启动探测、空目录试跑（见 `docs/review.md` 第 4、7 节）。
 
@@ -112,7 +112,7 @@ AI 在 Web / TS 生态生成质量高；Playwright 原生支持 Electron E2E；V
 
 **Q25：怎么打包？空目录试跑结论是什么？**
 
-`npm run package` 用 electron-builder 打成 `release/linux-unpacked/mealbox`（Linux dir 目标）。`package.json` 的 `build` 配置了 `electronDist: node_modules/electron/dist` 与 `npmRebuild: false`，不联网下载 Electron、也不需要 `make`（better-sqlite3 为 N-API 预编译）。打包版经启动探测可正常读取内置 `database/` 并载入 34 条演示库存。空目录试跑：按 README 复制项目后 `npm ci --ignore-scripts` + 准备 Electron，依次通过 typecheck / lint / 128 条单测 / 15 条 E2E / 打包（见 `docs/review.md` 第 4 节）；二次 review 后本地复跑 129 条单测与 15 条 E2E，第三次 review 修复后为 134 条单测与 16 条 E2E（见 `docs/review.md` 第 7、8 节）；Phase 1～5 后续增强后为 153 条单测与 20 条 E2E（第 9 节）。
+`npm run package` 用 electron-builder 打成 `release/linux-unpacked/mealbox`（Linux dir 目标）。`package.json` 的 `build` 配置了 `electronDist: node_modules/electron/dist` 与 `npmRebuild: false`，不联网下载 Electron、也不需要 `make`（better-sqlite3 为 N-API 预编译）。打包版经启动探测可正常读取内置 `database/` 并载入 34 条演示库存。空目录试跑：按 README 复制项目后 `npm ci --ignore-scripts` + 准备 Electron，依次通过 typecheck / lint / 128 条单测 / 15 条 E2E / 打包（见 `docs/review.md` 第 4 节）；二次 review 后本地复跑 129 条单测与 15 条 E2E，第三次 review 修复后为 134 条单测与 16 条 E2E（见 `docs/review.md` 第 7、8 节）；Phase 1～5 后续增强后为 157 条单测与 20 条 E2E（第 9 节）。
 
 ## 六、交付与评分
 
@@ -156,4 +156,12 @@ AI 在 Web / TS 生态生成质量高；Playwright 原生支持 Electron E2E；V
 
 **Q34：后续增强后的自动化测试与折算是什么？**
 
-单测 18 个文件 153 条（新增 `stats.test.ts`×2、`i18n.test.ts` 及原有用例扩充），E2E 7 个 spec 20 条（新增 `inventory.spec.ts`、`stats.spec.ts`、`enhancements.spec.ts`、`i18n.spec.ts`）；折算由 6 提升到 10：正餐闭环 2 + 统计报表 2 + 彩蛋 1 + 水果 1 + 撤销 1 + 皮肤 1 + 自动提醒 1 + 多语言 1。`npm run lint` / `npm run typecheck` / `npm test` / `npm run test:e2e` / `npm run package` 均通过。
+单测 18 个文件 157 条（新增 `stats.test.ts`×2、`i18n.test.ts` 及原有用例扩充），E2E 7 个 spec 20 条（新增 `inventory.spec.ts`、`stats.spec.ts`、`enhancements.spec.ts`、`i18n.spec.ts`）；折算由 6 提升到 10：正餐闭环 2 + 统计报表 2 + 彩蛋 1 + 水果 1 + 撤销 1 + 皮肤 1 + 自动提醒 1 + 多语言 1。`npm run lint` / `npm run typecheck` / `npm test` / `npm run test:e2e` / `npm run package` 均通过。
+
+**Q35：为什么现在切换场景推荐会不一样？多次点“今天吃什么”也不会总是同一道？**
+
+原先场景只是 +10 分弱加分，常被临期 +30 / 偏爱 +20 压过；且只取最高分第一。现在改为：① 非“随便”场景优先过滤——去重降级后只要有带该场景标签的可做菜谱，就只在其中推荐，没有匹配才回退全部；② 候选按得分降序后，以 `1 + sqrt(score)` 为权重结合 seed 做确定性加权随机抽取首选（同 seed 可复现，新 seed 可换菜，换一批排除已展示）；③ 演示数据给通用菜谱补充了场景标签（追剧 / 加班 / 待客 / 早餐），旧库可在设置页“重新导入演示数据”刷新。见 `docs/decisions.md` 1.23、`docs/rules.md` 第 2 节、`tests/domain/meal.test.ts`、`tests/application/recommendMeal.test.ts`。
+
+**Q36：新增的午餐 / 晚餐场景和“本轮不重复抽取”是怎么做的？**
+
+`SCENES` 增加 `午餐`、`晚餐`（早餐 / 午餐 / 晚餐 / 追剧 / 加班 / 待客 / 随便），演示菜谱补充对应标签（午餐偏快捷轻食，晚餐偏正餐热菜）；已有旧库可在设置页「演示与复现 → 重新导入演示数据」刷新标签。正餐页维护本轮已展示集合 `shownIds`（含当前卡）：展示新菜时加入，`今天吃什么` / `换一批` / `确认做菜` 都把已看集合作为 `excludedComboIds` 传给后端，本轮内不会再重复；当剩余候选只剩当前最后一道时再点会自动清空集合并开始新一轮；“今天不想吃”继续做会话级永久排除。见 `docs/decisions.md` 1.24 与 `src/renderer/src/pages/MealPage.tsx`。

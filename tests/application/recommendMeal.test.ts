@@ -55,6 +55,29 @@ describe('recommendMeal 用例', () => {
     expect(sandwich?.reason).toContain('符合“早餐”场景')
   })
 
+  it('场景优先：早餐 / 追剧只在带对应场景标签的菜谱中推荐', () => {
+    const repos = makeRepos()
+    const breakfast = recommendMeal({ repos, clock: systemClock }, { scene: '早餐' })
+    const breakfastIds = breakfast.result.recommendations.map((rec) => rec.comboId)
+    expect(breakfastIds.length).toBeGreaterThan(0)
+    expect(breakfastIds.every((id) => id === 9 || id === 10)).toBe(true)
+
+    const binge = recommendMeal({ repos, clock: systemClock }, { scene: '追剧' })
+    const bingeIds = binge.result.recommendations.map((rec) => rec.comboId)
+    expect(bingeIds.length).toBeGreaterThan(0)
+    expect(bingeIds.every((id) => [1, 3, 4, 6].includes(id))).toBe(true)
+
+    const lunch = recommendMeal({ repos, clock: systemClock }, { scene: '午餐' })
+    const lunchIds = lunch.result.recommendations.map((rec) => rec.comboId)
+    expect(lunchIds.length).toBeGreaterThan(0)
+    expect(lunchIds.every((id) => [1, 2, 3, 4, 6, 9, 10, 11].includes(id))).toBe(true)
+
+    const dinner = recommendMeal({ repos, clock: systemClock }, { scene: '晚餐' })
+    const dinnerIds = dinner.result.recommendations.map((rec) => rec.comboId)
+    expect(dinnerIds.length).toBeGreaterThan(0)
+    expect(dinnerIds.every((id) => [1, 3, 5, 6, 7, 8, 10, 12].includes(id))).toBe(true)
+  })
+
   it('7 天内确认过的菜谱被排除（推荐前查询 meal 日志）', () => {
     const repos = makeRepos()
     const first = recommendMeal({ repos, clock: systemClock }, { scene: '随便' })

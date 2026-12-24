@@ -157,6 +157,35 @@ describe('正餐推荐：临期与偏爱打分', () => {
   })
 })
 
+describe('正餐推荐：场景优先与加权随机', () => {
+  it('非“随便”场景优先只推荐带该场景标签的菜谱', () => {
+    const guest = recommend({ scene: '待客' })
+    expect(guest.recommendations.map((r) => r.comboId).sort((a, b) => a - b)).toEqual([101, 103])
+    for (const rec of guest.recommendations) {
+      expect(rec.reason).toContain('符合“待客”场景')
+    }
+  })
+
+  it('场景没有匹配菜谱时回退全部候选且不加场景理由', () => {
+    const breakfast = recommend({ scene: '早餐' })
+    expect(breakfast.recommendations.map((r) => r.comboId).sort((a, b) => a - b)).toEqual([
+      101, 102, 103
+    ])
+    for (const rec of breakfast.recommendations) {
+      expect(rec.reason.join('')).not.toContain('场景')
+    }
+  })
+
+  it('同 seed 结果稳定；不同 seed 首选可变', () => {
+    const firsts = new Set<number>()
+    for (let index = 0; index < 20; index += 1) {
+      firsts.add(recommend({ seed: `seed-${index}` }).recommendations[0].comboId)
+    }
+    expect(firsts.size).toBeGreaterThan(1)
+    expect(recommend({ seed: 'stable' })).toEqual(recommend({ seed: 'stable' }))
+  })
+})
+
 describe('正餐推荐：7 天去重与降级链', () => {
   it('7 天内确认过的菜谱被排除（168 小时滚动窗口）', () => {
     const result = recommend({

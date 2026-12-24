@@ -110,7 +110,7 @@ describe('combo repository', () => {
     expect(recipes).toHaveLength(12)
     const tomatoEgg = recipes.find((combo) => combo.id === 1)
     expect(tomatoEgg?.name).toBe('番茄炒蛋')
-    expect(tomatoEgg?.sceneTags).toEqual(['随便', '待客', '加班'])
+    expect(tomatoEgg?.sceneTags).toEqual(['随便', '待客', '加班', '追剧', '午餐', '晚餐'])
     expect(tomatoEgg?.stepsText).toContain('番茄切块')
     expect(tomatoEgg?.stepsText).toContain('\n')
     expect(tomatoEgg?.stepsText).not.toContain('\\n')

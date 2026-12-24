@@ -58,7 +58,10 @@ export function MealPage({
       const data = await window.mealbox.recommendMeal(input)
       if (seq !== requestSeq.current) return
       setResponse(data)
-      setShownIds(shown)
+      const top = data.result.recommendations[0] ?? null
+      setShownIds(
+        top !== null && !shown.includes(top.comboId) ? [...shown, top.comboId] : shown
+      )
     } catch (err) {
       if (seq !== requestSeq.current) return
       setError(err instanceof Error ? err.message : t('error.GENERIC'))
@@ -91,29 +94,40 @@ export function MealPage({
     }
   }, [fetchRecommend, refreshPendingItems, refreshToken, response, scene, sessionExcludedIds, shownIds])
 
-  const start = useCallback(() => {
-    void fetchRecommend({ scene, excludedComboIds: sessionExcludedIds }, [])
-  }, [fetchRecommend, scene, sessionExcludedIds])
-
-  const refresh = useCallback(() => {
-    const current = response?.result.recommendations[0]
-    if (!current) return
-    const nextShown = [...shownIds, current.comboId]
-    void fetchRecommend(
+  /**
+   * 抽下一道：本轮内排除已展示过的菜（不再每次点“今天吃什么”都清空历史导致立刻重复）；
+   * 本轮全部看过后自动清空已看集合，重新开一轮。
+   */
+  const drawNext = useCallback(() => {
+    const remaining = response?.result.remainingCount ?? 0
+    const noMoreUnseen =
+      response !== null && (response.result.refreshExhausted || remaining <= 1)
+    const nextShown = noMoreUnseen ? [] : shownIds
+    return fetchRecommend(
       { scene, excludedComboIds: Array.from(new Set([...sessionExcludedIds, ...nextShown])) },
       nextShown
     )
   }, [fetchRecommend, response, scene, sessionExcludedIds, shownIds])
+
+  const start = useCallback(() => {
+    void drawNext()
+  }, [drawNext])
+
+  const refresh = useCallback(() => {
+    void drawNext()
+  }, [drawNext])
 
   const dislike = useCallback(() => {
     const current = response?.result.recommendations[0]
     if (!current || loading) return
     const nextSession = Array.from(new Set([...sessionExcludedIds, current.comboId]))
     setSessionExcludedIds(nextSession)
-    const nextShown = [...shownIds, current.comboId]
     void fetchRecommend(
-      { scene, excludedComboIds: Array.from(new Set([...nextSession, ...nextShown])) },
-      nextShown
+      {
+        scene,
+        excludedComboIds: Array.from(new Set([...nextSession, ...shownIds, current.comboId]))
+      },
+      shownIds
     )
   }, [fetchRecommend, loading, response, scene, sessionExcludedIds, shownIds])
 
@@ -140,12 +154,8 @@ export function MealPage({
       setSnackShownIds([])
       onDataChanged()
       await refreshPendingItems()
-      // 库存已变化，把刚确认的菜也计入已看排除集后刷新推荐（避免 repeatFallback 时立即重推同一道）
-      const nextShown = [...shownIds, current.comboId]
-      await fetchRecommend(
-        { scene, excludedComboIds: Array.from(new Set([...sessionExcludedIds, ...nextShown])) },
-        nextShown
-      )
+      // 库存已变化，抽下一道未展示过的菜（全部看过则自动开新一轮）
+      await drawNext()
     } catch {
       showToast(t('meal.confirmFail'))
     } finally {
@@ -154,14 +164,12 @@ export function MealPage({
   }, [
     confirming,
     current,
-    fetchRecommend,
+    drawNext,
     onDataChanged,
     refreshPendingItems,
     result,
     scene,
-    sessionExcludedIds,
-    showToast,
-    shownIds
+    showToast
   ])
 
   const openEgg = useCallback(async () => {
@@ -344,7 +352,7 @@ export function MealPage({
           </div>
           <p className="placeholder">
             {t('meal.seenCount', {
-              viewed: shownIds.length + 1,
+              viewed: shownIds.length,
               remaining: Math.max(0, (result?.remainingCount ?? 0) - 1)
             })}
           </p>

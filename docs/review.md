@@ -68,7 +68,7 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 
 ## 6. 结论
 
-需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、153 条单元测试、20 条 E2E、SQL 还原、schema v1→v2 迁移、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
+需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、157 条单元测试、20 条 E2E、SQL 还原、schema v1→v2 迁移、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
 
 ## 7. 二次 Review 跟进（交付后复查）
 
@@ -85,7 +85,7 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 
 二次 review 后复跑结果：`npm run lint`、`npm run typecheck`、`npm test`（129 条）、`npm run test:e2e`（15 条：smoke 13 + persistence 1 + reset 1）、`npm run package` 均通过；普通启动（不带 ozone 参数）实测父进程正常退出、原生 Wayland 子进程正常运行。
 
-交付走查补充：①顶栏“皮肤：xxx”徽章改为可点击下拉切换（与设置页共用 `skin` 状态并持久化，新增 E2E“顶栏皮肤徽章：点击即可切换皮肤并与设置页同步”）；②深夜食堂皮肤下过期行 / 过期标签 / 今天到期标签 / 错误提示条改为皮肤语义色变量，修复浅粉底配浅色文字看不清的问题（记录见 `docs/dogfood.md`）。当前单元测试 153 条，E2E 20 条（smoke 14 + persistence 1 + reset 1 + inventory 1 + stats 1 + enhancements 1 + i18n 1）。
+交付走查补充：①顶栏“皮肤：xxx”徽章改为可点击下拉切换（与设置页共用 `skin` 状态并持久化，新增 E2E“顶栏皮肤徽章：点击即可切换皮肤并与设置页同步”）；②深夜食堂皮肤下过期行 / 过期标签 / 今天到期标签 / 错误提示条改为皮肤语义色变量，修复浅粉底配浅色文字看不清的问题（记录见 `docs/dogfood.md`）。当前单元测试 157 条，E2E 20 条（smoke 14 + persistence 1 + reset 1 + inventory 1 + stats 1 + enhancements 1 + i18n 1）。
 
 ## 8. 第三次 Review 跟进（交付后复查）
 
@@ -117,11 +117,11 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 4. **Phase 4**：操作记录类型筛选 / 只看可撤销 / 展开详情；推荐卡所需食材与做后余量、换一批已看 / 剩余计数、缺料“已在补货清单”、会话级“今天不想吃”；水果剩余库存与候选数；设置页上次 seed 填入 / 复制（clipboard IPC）。
 5. **Phase 5**：`shared/i18n.ts` 字典 + `settings.lang` 持久化 + 顶栏语言下拉；全界面文案、错误码、固定理由与日志摘要模板本地化（菜谱 / 物品名等内容数据保持原文，见 `docs/decisions.md` 1.21）；重置演示数据恢复中文。
 
-最终验证：`npm run lint`、`npm run typecheck`、`npm test`（18 个文件 153 条）、`npm run test:e2e`（7 个 spec 20 条：smoke 14 + persistence 1 + reset 1 + inventory 1 + stats 1 + enhancements 1 + i18n 1）、`npm run package` 全部通过。折算 6 → 10（核心 4：正餐闭环、统计报表；延伸 6：彩蛋、水果、撤销、皮肤、自动提醒、多语言）。暂缓项（快捷单份消耗、导出备份 / 打开数据库目录、业务内容翻译）记录在 `plans/01-功能增强方案.md` 与 `docs/decisions.md` 1.20。
+最终验证：`npm run lint`、`npm run typecheck`、`npm test`（18 个文件 157 条）、`npm run test:e2e`（7 个 spec 20 条：smoke 14 + persistence 1 + reset 1 + inventory 1 + stats 1 + enhancements 1 + i18n 1）、`npm run package` 全部通过。折算 6 → 10（核心 4：正餐闭环、统计报表；延伸 6：彩蛋、水果、撤销、皮肤、自动提醒、多语言）。暂缓项（快捷单份消耗、导出备份 / 打开数据库目录、业务内容翻译）记录在 `plans/01-功能增强方案.md` 与 `docs/decisions.md` 1.20。
 
 ## 10. 第四轮外部 Review 吸收项（未提交前记录）
 
-两份外部 AI review 均确认现有检查通过（lint / typecheck / 153 单测 / 20 E2E）且无阻塞问题。按“正确性优先、低成本顺手修”吸收，大重构继续暂缓：
+两份外部 AI review 均确认现有检查通过（lint / typecheck / 157 单测 / 20 E2E）且无阻塞问题。按“正确性优先、低成本顺手修”吸收，大重构继续暂缓：
 
 | 建议 | 结论 | 处理 |
 |---|---|---|

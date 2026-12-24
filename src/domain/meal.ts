@@ -120,6 +120,14 @@ export function recommendMealCombos(input: MealRecommendInput): MealRecommendRes
     candidates = satisfiable
   }
 
+  // 场景优先：非“随便”时优先只在带该场景标签的候选里推荐；一条匹配都没有才回退全部候选
+  if (input.scene !== '随便') {
+    const sceneMatched = candidates.filter((entry) => entry.combo.sceneTags.includes(input.scene))
+    if (sceneMatched.length > 0) {
+      candidates = sceneMatched
+    }
+  }
+
   const beforeExclusion = candidates.length
   candidates = candidates.filter((entry) => !excluded.has(entry.combo.id))
   const refreshExhausted = candidates.length === 0 && beforeExclusion > 0 && excluded.size > 0
@@ -140,7 +148,9 @@ export function recommendMealCombos(input: MealRecommendInput): MealRecommendRes
       seededTiebreak(input.seed, a.combo.id, 'combo') - seededTiebreak(input.seed, b.combo.id, 'combo')
   )
 
-  const recommendations = scored.map<MealRecommendation>(({ combo, score, reason }) => ({
+  // 按得分权重 + seed 加权随机抽取首选：高分更容易被抽到，但不保证每次都是最高分，避免总是同一道
+  const ordered = pickWeightedFirst(scored, input.seed)
+  const recommendations = ordered.map<MealRecommendation>(({ combo, score, reason }) => ({
     comboId: combo.id,
     name: combo.name,
     reason: [...reason, DEDUP_NOTES[dedupLevel]],
@@ -157,6 +167,33 @@ export function recommendMealCombos(input: MealRecommendInput): MealRecommendRes
     candidateCount: beforeExclusion,
     remainingCount: candidates.length
   }
+}
+
+/**
+ * 确定性加权随机排序（仅正餐）：
+ * 权重 = 1 + sqrt(score)，用 seed 哈希决定抽中项并移到首位；同 seed 同候选集结果稳定，
+ * 不同 seed（每次“今天吃什么”）会让首选在候选间变化，换一批仍通过 excludedComboIds 去重。
+ */
+function pickWeightedFirst(sorted: ScoredCandidate[], seed: string): ScoredCandidate[] {
+  if (sorted.length <= 1) return sorted
+  const weights = sorted.map((entry) => 1 + Math.sqrt(Math.max(0, entry.score)))
+  const totalWeight = weights.reduce((acc, weight) => acc + weight, 0)
+  if (totalWeight <= 0) return sorted
+  const draw = (seededTiebreak(seed, 'weighted-pick', 'meal') % 1_000_000) / 1_000_000
+  let acc = 0
+  let pickedIndex = sorted.length - 1
+  for (let index = 0; index < sorted.length; index += 1) {
+    acc += weights[index]
+    if (draw * totalWeight < acc) {
+      pickedIndex = index
+      break
+    }
+  }
+  return [
+    sorted[pickedIndex],
+    ...sorted.slice(0, pickedIndex),
+    ...sorted.slice(pickedIndex + 1)
+  ]
 }
 
 export interface AlmostReadyEntry {
