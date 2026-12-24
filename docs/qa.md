@@ -102,17 +102,17 @@ AI 在 Web / TS 生态生成质量高；Playwright 原生支持 Electron E2E；V
 
 **Q23：自动化测试怎么分布？各有多少条？**
 
-- Vitest（`tests/domain`、`tests/application`、`tests/infrastructure`）：15 个文件 128 条用例，覆盖推荐 / 抽取 / 卡路里 / 临期 / 撤销 payload 纯函数，事务与仓储（临时 SQLite），推荐 / 消耗 / 彩蛋 / 水果 / 损耗 / 设置 / 补货用例。
-- Playwright Electron E2E（`tests/e2e`）：15 条。`smoke.spec.ts` 14 条覆盖启动、正餐推荐 / 换一批 / 确认 + 彩蛋 + 撤销、水果抽取 / 确认 / 损耗、库存损耗与新增编辑（场景标签）、皮肤、标题栏按钮、固定种子、加入补货、操作记录页内撤销即时刷新、重置演示数据；`persistence.spec.ts` 1 条用同一数据库重启验证皮肤与新增库存持久化。
-- 另有 lint、typecheck、SQL 空库还原、打包版启动探测、空目录试跑（见 `docs/review.md` 第 4 节）。
+- Vitest（`tests/domain`、`tests/application`、`tests/infrastructure`）：15 个文件 129 条用例，覆盖推荐 / 抽取 / 卡路里 / 临期 / 撤销 payload 纯函数，事务与仓储（临时 SQLite），推荐 / 消耗 / 彩蛋 / 水果 / 损耗 / 设置 / 补货用例，以及皮肤底色与 CSS 一致性校验。
+- Playwright Electron E2E（`tests/e2e`）：15 条。`smoke.spec.ts` 13 条覆盖启动、正餐推荐 / 换一批 / 确认 + 彩蛋 + 撤销、水果抽取 / 确认 / 损耗、库存损耗与新增编辑（场景标签）、皮肤、标题栏按钮、固定种子、加入补货、操作记录页内撤销即时刷新；`persistence.spec.ts` 1 条用同一数据库重启验证皮肤与新增库存持久化；`reset.spec.ts` 1 条用独立临时库验证重新导入演示数据（皮肤与新增物品还原），不再依赖 smoke 用例顺序。
+- 另有 lint、typecheck、SQL 空库还原、打包版启动探测、空目录试跑（见 `docs/review.md` 第 4、7 节）。
 
 **Q24：课时 9 的 review 发现了什么？**
 
-两部分：外部 AI review 的 7 条窗口建议（吸收启动底色、`center`、Wayland 重启降级、定时器清理、`.vscode` 忽略、文档与 E2E；实测否决“需要 `setBounds` 兜底”的猜测）；自查 6 处需求缺口（加入补货占位、清空固定种子、撤销后当前页刷新、重置后皮肤状态、库存场景标签、水果页损耗入口），均已修复并补测试。完整表格见 `docs/review.md`。
+两部分：外部 AI review 的 7 条窗口建议（吸收启动底色、`center`、Wayland 重启降级、定时器清理、`.vscode` 忽略、文档与 E2E；实测否决“需要 `setBounds` 兜底”的猜测）；自查 6 处需求缺口（加入补货占位、清空固定种子、撤销后当前页刷新、重置后皮肤状态、库存场景标签、水果页损耗入口），均已修复并补测试。后续二次 review 又补了 Wayland 重启子进程早期退出守护、重置演示数据用例拆为独立 spec、皮肤底色与 CSS 一致性单测、过期提示 E2E 断言，详见 `docs/review.md` 第 7 节。
 
 **Q25：怎么打包？空目录试跑结论是什么？**
 
-`npm run package` 用 electron-builder 打成 `release/linux-unpacked/mealbox`（Linux dir 目标）。`package.json` 的 `build` 配置了 `electronDist: node_modules/electron/dist` 与 `npmRebuild: false`，不联网下载 Electron、也不需要 `make`（better-sqlite3 为 N-API 预编译）。打包版经启动探测可正常读取内置 `database/` 并载入 34 条演示库存。空目录试跑：按 README 复制项目后 `npm ci --ignore-scripts` + 准备 Electron，依次通过 typecheck / lint / 128 条单测 / 15 条 E2E / 打包，见 `docs/review.md` 第 4 节。
+`npm run package` 用 electron-builder 打成 `release/linux-unpacked/mealbox`（Linux dir 目标）。`package.json` 的 `build` 配置了 `electronDist: node_modules/electron/dist` 与 `npmRebuild: false`，不联网下载 Electron、也不需要 `make`（better-sqlite3 为 N-API 预编译）。打包版经启动探测可正常读取内置 `database/` 并载入 34 条演示库存。空目录试跑：按 README 复制项目后 `npm ci --ignore-scripts` + 准备 Electron，依次通过 typecheck / lint / 128 条单测 / 15 条 E2E / 打包（见 `docs/review.md` 第 4 节）；二次 review 后本地复跑 129 条单测与 15 条 E2E 通过（第 7 节）。
 
 ## 六、交付与评分
 

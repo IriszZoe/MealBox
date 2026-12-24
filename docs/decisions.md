@@ -126,6 +126,13 @@
 - 取舍：加入补货不写操作日志、不可撤销（需求只要求消耗 / 损耗写日志），只新增或合并 `pending` 行，可由“标记完成”流转；缺料数量以后端当前库存重算为准，避免前端数据过期。
 - 理由：缺口全部来自需求与实现的落差，修复后需求 4.x / 5.x 条目与界面 / 用例一一对应；打包配置让 `npm run package` 在交付环境可离线执行，并已通过空目录试跑验证（见 `docs/review.md`）。
 
+### 1.18 二次 Review 的窗口重启守护与 E2E 解耦
+
+- 背景：课时 9 交付后二次 review 指出：`relaunchWithWayland` 只覆盖 spawn 失败，未覆盖子进程成功启动后立刻崩溃退出；`smoke.spec.ts` 最后一条“重新导入演示数据”存在隐式顺序耦合；`SKIN_BACKGROUNDS` 与 `styles.css` 双份维护可能漂移；水果部分损耗后会临时排除该水果直到换一批。
+- 决定：`relaunchWithWayland` 改为异步等待 1.5 秒观察子进程是否提前退出（`exit` 事件），提前退出则原进程继续以默认模式启动；重置演示数据 E2E 拆到独立 `tests/e2e/reset.spec.ts`（共享 `tests/e2e/helpers.ts` 启动函数）；皮肤底色映射移入 `src/shared/constants.ts` 的 `SKIN_BACKGROUNDS`，`tests/application/settings.test.ts` 解析 `styles.css` 逐皮肤比对 `--bg`；MealPage 原有“已过期，请损耗”渲染保持不动并在 E2E 补充断言；水果损耗后重新抽取不再手动排除当前水果，是否还能抽到以库存为准。
+- 理由：覆盖子进程“启动后秒退”这一最后会导致应用消失的路径；消除 E2E 对用例顺序的依赖；用单测锁住 CSS 与主进程底色一致。
+- 取舍：首次原生 Wayland 启动父进程多驻留约 1.5 秒后才退出（子进程窗口已在此期间拉起，不影响界面出现）；`smoke.spec.ts` 其余用例仍共享同一演示库与初始库存约定，修改 seed 时需同步检查；`SETTINGS_UPDATE` 对非字符串字段按缺失处理、E2E 对原生 confirm 的处理方式保留。
+
 ## 2. AI 生成与人工审查
 
 > 开发过程中持续记录：AI 生成了什么、我如何审查、运行并修改。
@@ -135,7 +142,7 @@
 - 课时 9 两轮审查：
   - 外部 AI review 提出 7 条窗口建议：人工核验后吸收启动底色跟随皮肤、`center: true`、Wayland 重启失败降级、重绘定时器清理、`.vscode/` 忽略、决策文档补充与标题栏 E2E；对“WSLg 下 `maximize()` 可能无效”做了实测，确认原生 Wayland 下生效（bounds 实测记录见 `docs/review.md`），未加 `setBounds` 兜底；dev 模式重启与边缘拖拽 resize 列为已知限制 / 人工确认项。
   - 自查发现 6 处需求缺口（加入补货占位、清空固定种子、撤销后当前页刷新、重置后皮肤状态、库存场景标签、水果页损耗入口），全部修复并补测试，详见 `docs/review.md` 与 1.17。
-- 审查结果：`npm run lint`、`npm run typecheck`、`npm test`（128 条）、`npm run test:e2e`（15 条）全部通过；SQL 空库还原、打包版启动探测与空目录试跑均通过（`docs/review.md` 第 4 节）。
+- 审查结果：`npm run lint`、`npm run typecheck`、`npm test`（129 条）、`npm run test:e2e`（15 条）全部通过；SQL 空库还原、打包版启动探测与空目录试跑均通过（`docs/review.md` 第 4、7 节）。
 
 ## 3. Dogfood 发现的问题与改进
 

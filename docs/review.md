@@ -27,7 +27,7 @@
 | 3 | 停留在库存 / 补货 / 操作记录页时点顶栏“撤销最近一次”，当前页数据不刷新 | 5.5 撤销后刷新库存、补货、记录状态 | `App.tsx` 维护 `dataVersion`，撤销成功后递增并作为 `refreshToken` 传给 `InventoryPage`、`ShoppingPage`、`LogsPage`，触发重载；`LogsPage` 加载加 `cancelled` 清理 | E2E“操作记录：在当前页使用顶栏撤销后状态即时刷新” |
 | 4 | “重新导入演示数据”后 App 皮肤变回暖阳，但设置页本地皮肤按钮选中状态仍停在旧皮肤 | 5.6 重置演示数据 | 重置成功后 `setSkin('warm_sun')` 与 `onSkinChanged('warm_sun')` 同步 | E2E“设置：重新导入演示数据后恢复默认皮肤与初始库存” |
 | 5 | 库存新增 / 编辑表单缺少“场景标签”字段 | 5.3 表单字段包含场景标签 | `ItemForm` 增加场景 chips（追剧 / 加班 / 早餐 / 待客；不提供“随便”作为可选项，旧数据已存在的“随便”原样保留），样式局部收敛在弹窗内 | E2E“库存管理：新增物品（含场景标签）并编辑”（含重开编辑验证标签保留） |
-| 6 | 水果盲盒结果卡只有换一批 / 确认吃掉，缺“损耗”入口 | 5.2、4.6 损耗入口在库存页和水果页 | `FruitPage` 结果卡增加“损耗”按钮，读取当前库存行后复用 `WasteDialog`；损耗完成后重新抽取并排除刚损耗的物品 | E2E“水果盲盒：结果卡可直接损耗并撤销” |
+| 6 | 水果盲盒结果卡只有换一批 / 确认吃掉，缺“损耗”入口 | 5.2、4.6 损耗入口在库存页和水果页 | `FruitPage` 结果卡增加“损耗”按钮，读取当前库存行后复用 `WasteDialog`；损耗完成后重新抽取（是否还能抽到以库存为准） | E2E“水果盲盒：结果卡可直接损耗并撤销” |
 
 另同步更新过时文档：`docs/architecture.md` 的 IPC 用例列表改为与 `src/shared/ipc.ts` 一致（注明 `almostReady` 随 `recommendMeal` 返回、新增 `addMissingToShopping` 与窗口控制通道）；`docs/decisions.md` 补充 1.17 并填写第 2、3 节；新增本文件与 `docs/qa.md`。
 
@@ -44,12 +44,12 @@
 |---|---|
 | `npm run lint` | 通过 |
 | `npm run typecheck` | 通过（node + web 两个 tsconfig） |
-| `npm test` | 15 个测试文件、128 条用例全部通过（新增 `tests/application/shopping.test.ts` 4 条） |
-| `npm run test:e2e` | 15 条全部通过：`tests/e2e/smoke.spec.ts` 14 条 + `tests/e2e/persistence.spec.ts` 1 条 |
+| `npm test` | 15 个测试文件、129 条用例全部通过（新增 `tests/application/shopping.test.ts` 4 条；皮肤底色 CSS 一致性 1 条） |
+| `npm run test:e2e` | 15 条全部通过：`tests/e2e/smoke.spec.ts` 13 条 + `tests/e2e/persistence.spec.ts` 1 条 + `tests/e2e/reset.spec.ts` 1 条（首轮交付时为 smoke 14 条，二次 review 后重置用例拆出，见第 7 节） |
 | SQL 空库还原 | 空库执行 `database/schema.sql` + `database/seed.sql`：`items 34 / inventory 34 / combos 18 / combo_items 49 / favorite_items 3 / settings 3 / shopping_list 0 / operation_logs 0`，`user_version=1` |
 | 打包 | `npm run package` 生成 `release/linux-unpacked/mealbox`（约 316 MB），无需联网下载 Electron 或 `make`（`electronDist` 指向本地 + `npmRebuild: false`） |
 | 打包版启动探测 | Playwright 启动打包二进制：应用名“开饭盲盒”、版本 `0.1.0`、`skin=warm_sun`、库存 34 条（内置 `database/` 从 app.asar 读取成功），库存表格可见 |
-| 空目录试跑 | 复制项目（排除 `node_modules` / `out` / `release` / `data` / `.git` / 测试产物）到 `/tmp/mealbox-trial`，按 README 执行 `npm ci --ignore-scripts`、准备 Electron 二进制与 `path.txt`、`ldd` 无缺失后，依次 `typecheck`、`lint`、`npm test`（128 条）、`npm run test:e2e`（15 条）、`npm run package` 全部通过 |
+| 空目录试跑 | 复制项目（排除 `node_modules` / `out` / `release` / `data` / `.git` / 测试产物）到 `/tmp/mealbox-trial`，按 README 执行 `npm ci --ignore-scripts`、准备 Electron 二进制与 `path.txt`、`ldd` 无缺失后，依次 `typecheck`、`lint`、`npm test`（首轮 128 条）、`npm run test:e2e`（首轮 15 条）、`npm run package` 全部通过（二次 review 后本地复跑见第 7 节） |
 
 WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来源）：
 
@@ -68,4 +68,19 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 
 ## 6. 结论
 
-需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、128 条单元测试、15 条 E2E、SQL 还原、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
+需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、129 条单元测试、15 条 E2E、SQL 还原、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
+
+## 7. 二次 Review 跟进（交付后复查）
+
+二次 review 提出的建议及处理：
+
+| 建议 | 结论 | 处理 / 证据 |
+|---|---|---|
+| Wayland 重启子进程成功启动后立刻崩溃时父进程已退出，仍会“消失” | 吸收 | `relaunchWithWayland` 改为等待最多 1.5s 观察子进程 `exit`；提前退出则打印提示并继续当前进程启动。已实测普通启动：父进程正常退出，带 `--ozone-platform=wayland` 的子进程与渲染进程正常运行 |
+| `smoke.spec.ts` 最后一条重置演示数据用例有隐式顺序耦合 | 吸收 | 拆到独立 `tests/e2e/reset.spec.ts`（自建临时库与 app 实例，先改皮肤并新增物品再重置，断言皮肤与库存还原）；`launchApp` 抽到 `tests/e2e/helpers.ts` 供 persistence / reset 共用；smoke 余 13 条仍共享演示库，修改 seed 需同步检查（已记录于 `docs/decisions.md` 1.18） |
+| 皮肤底色映射与 CSS 双份维护有漂移风险 | 吸收 | `SKIN_BACKGROUNDS` 移入 `src/shared/constants.ts`，`tests/application/settings.test.ts` 解析 `styles.css` 逐皮肤比对 `--bg` |
+| 需求 4.3 的“已过期，请损耗”提示是否缺失 | 核对后无需改代码 | `MealPage.tsx` 原本已渲染 `{itemName}已过期，请损耗`；本轮在 E2E“差一点能做”用例补充断言（黄瓜拌鸡丝行含过期提示且不显示加入补货按钮） |
+| 水果部分损耗后被临时排除到换一批 | 吸收 | `FruitPage` 损耗后重新抽取不再手动排除当前水果，是否还能抽到以库存为准（全损耗到 0 时后端自然不进候选） |
+| `SETTINGS_UPDATE` 非字符串字段静默当缺失；E2E 依赖原生 `confirm()` | 接受现状 | 调用来自受控 preload，类型宽松可接受；原生 confirm 若将来改为自定义弹窗需同步调整 E2E（记录备查） |
+
+二次 review 后复跑结果：`npm run lint`、`npm run typecheck`、`npm test`（129 条）、`npm run test:e2e`（15 条：smoke 13 + persistence 1 + reset 1）、`npm run package` 均通过；普通启动（不带 ozone 参数）实测父进程正常退出、原生 Wayland 子进程正常运行。
