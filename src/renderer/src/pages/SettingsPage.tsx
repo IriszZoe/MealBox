@@ -5,14 +5,15 @@ import type { AppInfo } from '@shared/types'
 export function SettingsPage({
   showToast,
   onDataChanged,
-  onSkinChanged
+  onSkinChanged,
+  skin
 }: {
   showToast: (message: string) => void
   onDataChanged: () => void
   onSkinChanged: (skin: SkinId) => void
+  skin: SkinId
 }): React.JSX.Element {
   const [info, setInfo] = useState<AppInfo | null>(null)
-  const [skin, setSkin] = useState<SkinId>('warm_sun')
   const [fixedSeed, setFixedSeed] = useState('')
   const [savingSeed, setSavingSeed] = useState(false)
   const [resetting, setResetting] = useState(false)
@@ -25,13 +26,13 @@ export function SettingsPage({
           window.mealbox.getSettings()
         ])
         setInfo(appInfo)
-        setSkin(settings.skin)
+        onSkinChanged(settings.skin)
         setFixedSeed(settings.fixedSeed)
       } catch {
         showToast('设置加载失败，请稍后再试')
       }
     })()
-  }, [showToast])
+  }, [onSkinChanged, showToast])
 
   const selectSkin = useCallback(
     async (id: SkinId) => {
@@ -40,7 +41,6 @@ export function SettingsPage({
         showToast(res.message)
         return
       }
-      setSkin(id)
       onSkinChanged(id)
       showToast(`皮肤已切换为${SKINS.find((item) => item.id === id)?.name ?? id}`)
     },
@@ -73,7 +73,6 @@ export function SettingsPage({
         return
       }
       showToast('已重新导入演示数据')
-      setSkin('warm_sun')
       onSkinChanged('warm_sun')
       onDataChanged()
       setFixedSeed('')

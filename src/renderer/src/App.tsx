@@ -31,7 +31,9 @@ function App(): React.JSX.Element {
   const [windowActive, setWindowActive] = useState(true)
   /** 顶栏撤销成功后递增，通知当前打开的库存 / 补货 / 记录页刷新（需求 5.5） */
   const [dataVersion, setDataVersion] = useState(0)
+  const [skinMenuOpen, setSkinMenuOpen] = useState(false)
   const toastTimer = useRef<number | null>(null)
+  const skinPickerRef = useRef<HTMLDivElement | null>(null)
 
   const showToast = useCallback((message: string) => {
     setToast(message)
@@ -70,6 +72,41 @@ function App(): React.JSX.Element {
       void refreshCanUndo()
     }
   }, [canUndo, refreshCanUndo, showToast, undoing])
+
+  const switchSkin = useCallback(
+    async (id: SkinId) => {
+      try {
+        const res = await window.mealbox.updateSettings({ skin: id })
+        if (!res.ok) {
+          showToast(res.message)
+          return
+        }
+        setSkin(id)
+        showToast(`皮肤已切换为${SKINS.find((item) => item.id === id)?.name ?? id}`)
+      } catch {
+        showToast('皮肤切换失败，请稍后再试')
+      }
+    },
+    [showToast]
+  )
+
+  useEffect(() => {
+    if (!skinMenuOpen) return
+    const onPointerDown = (event: MouseEvent): void => {
+      if (skinPickerRef.current && !skinPickerRef.current.contains(event.target as Node)) {
+        setSkinMenuOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setSkinMenuOpen(false)
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [skinMenuOpen])
 
   useEffect(() => {
     let cancelled = false
@@ -223,7 +260,40 @@ function App(): React.JSX.Element {
               <p>{info?.slogan ?? APP_SLOGAN}</p>
             </div>
             <div className="topbar-actions">
-              <span className="skin-badge">皮肤：{skinName}</span>
+              <div className="skin-picker" ref={skinPickerRef}>
+                <button
+                  type="button"
+                  className="skin-badge skin-picker-toggle"
+                  aria-haspopup="menu"
+                  aria-expanded={skinMenuOpen}
+                  title="切换皮肤"
+                  onClick={() => setSkinMenuOpen((open) => !open)}
+                >
+                  皮肤：{skinName}
+                  <span className="skin-caret" aria-hidden="true">
+                    ▾
+                  </span>
+                </button>
+                {skinMenuOpen && (
+                  <div className="skin-menu" role="menu" aria-label="切换皮肤">
+                    {SKINS.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={item.id === skin}
+                        className={item.id === skin ? 'active' : ''}
+                        onClick={() => {
+                          setSkinMenuOpen(false)
+                          if (item.id !== skin) void switchSkin(item.id)
+                        }}
+                      >
+                        {item.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
                 className="undo-button"
@@ -265,6 +335,7 @@ function App(): React.JSX.Element {
               showToast={showToast}
               onDataChanged={handleDataChanged}
               onSkinChanged={setSkin}
+              skin={skin}
             />
           )}
         </main>

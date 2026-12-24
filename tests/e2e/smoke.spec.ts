@@ -154,6 +154,32 @@ test('设置：切换皮肤即时生效', async () => {
   await expect(window.locator('.app')).toHaveAttribute('data-skin', 'warm_sun')
 })
 
+test('顶栏皮肤徽章：点击即可切换皮肤并与设置页同步', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  const toggle = window.locator('.skin-picker-toggle')
+  await expect(toggle).toContainText('暖阳厨房')
+
+  await toggle.click()
+  await window.getByRole('menuitemradio', { name: '清新餐桌' }).click()
+  await expect(window.locator('.app')).toHaveAttribute('data-skin', 'fresh_table')
+  await expect(toggle).toContainText('清新餐桌')
+  await expect(window.getByRole('status')).toContainText('皮肤已切换为清新餐桌')
+
+  // 设置页按钮选中态跟随顶栏切换；再在设置页视角用顶栏切回暖阳厨房
+  await window.getByRole('button', { name: '设置' }).click()
+  await expect(
+    window.locator('.settings-page').getByRole('button', { name: '清新餐桌' })
+  ).toHaveClass(/active/)
+  await toggle.click()
+  await window.getByRole('menuitemradio', { name: '暖阳厨房' }).click()
+  await expect(window.locator('.app')).toHaveAttribute('data-skin', 'warm_sun')
+  await expect(
+    window.locator('.settings-page').getByRole('button', { name: '暖阳厨房' })
+  ).toHaveClass(/active/)
+  await expect(toggle).toContainText('暖阳厨房')
+})
+
 test('自绘标题栏：最小化 / 最大化还原 / 关闭按钮可用', async () => {
   const window = await electronApp.firstWindow()
   await window.waitForLoadState('domcontentloaded')
