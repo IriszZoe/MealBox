@@ -20,6 +20,14 @@ export const SKINS = [
 ] as const
 export type SkinId = (typeof SKINS)[number]['id']
 
+/** 各皮肤窗口启动底色，需与 src/renderer/src/styles.css 中 .app 的 --bg 保持一致
+ * （tests/application/settings.test.ts 逐皮肤比对，防止双份维护漂移） */
+export const SKIN_BACKGROUNDS: Record<SkinId, string> = {
+  warm_sun: '#fff7ec',
+  fresh_table: '#f4fbf1',
+  night_diner: '#2b2118'
+}
+
 export const WASTE_REASONS = ['坏掉', '过期', '其他'] as const
 export type WasteReason = (typeof WASTE_REASONS)[number]
 

@@ -1,22 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { _electron as electron, expect, test } from '@playwright/test'
-
-type ElectronApp = Awaited<ReturnType<typeof electron.launch>>
-
-function launchApp(dbPath: string): Promise<ElectronApp> {
-  const cursorSize = process.env.MEALBOX_CURSOR_SIZE?.trim() || '16'
-  return electron.launch({
-    args: [...(process.env.WAYLAND_DISPLAY ? ['--ozone-platform=wayland'] : []), '.'],
-    env: {
-      ...process.env,
-      XCURSOR_SIZE: cursorSize,
-      WAYLAND_CURSOR_SIZE: cursorSize,
-      MEALBOX_DB_PATH: dbPath
-    }
-  })
-}
+import { expect, test } from '@playwright/test'
+import { launchApp, type ElectronApp } from './helpers'
 
 test('重启后皮肤与新增库存仍生效', async () => {
   const tempDir = mkdtempSync(join(tmpdir(), 'mealbox-e2e-persist-'))

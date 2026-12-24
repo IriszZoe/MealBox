@@ -226,6 +226,12 @@ test('差一点能做：加入补货清单并在补货页标记完成', async ()
   await window.getByRole('button', { name: '今天吃什么' }).click()
 
   const almost = window.getByRole('region', { name: '差一点能做' })
+  // 需求 4.3：过期食材单独提示“已过期，请损耗”，不算缺料也不显示加入补货按钮
+  // 黄瓜拌鸡丝只用过期黄瓜 + 鸡胸肉，前序用例不会消耗这两样，断言不受随机推荐影响
+  const expiredRow = almost.locator('.almost-item', { hasText: '黄瓜拌鸡丝' })
+  await expect(expiredRow).toContainText('黄瓜已过期，请损耗')
+  await expect(expiredRow.getByRole('button', { name: '加入补货清单' })).toHaveCount(0)
+
   const shrimpRow = almost.locator('.almost-item', { hasText: '虾仁炒蛋' })
   await expect(shrimpRow).toContainText('缺 虾仁 × 1')
   await shrimpRow.getByRole('button', { name: '加入补货清单' }).click()
@@ -312,26 +318,4 @@ test('库存管理：新增物品（含场景标签）并编辑', async () => {
   await editDialog.getByRole('button', { name: '保存' }).click()
   await expect(window.getByRole('status')).toContainText('已保存修改')
   await expect(row).toContainText('5 份')
-})
-
-test('设置：重新导入演示数据后恢复默认皮肤与初始库存', async () => {
-  const window = await electronApp.firstWindow()
-  await window.waitForLoadState('domcontentloaded')
-  // 先切到深夜食堂，确认重置后皮肤与本地按钮选中状态一起回到暖阳厨房
-  await window.getByRole('button', { name: '设置' }).click()
-  await window.locator('.settings-page').getByRole('button', { name: '深夜食堂' }).click()
-  await expect(window.locator('.app')).toHaveAttribute('data-skin', 'night_diner')
-
-  window.once('dialog', (dialog) => void dialog.accept())
-  await window.locator('.settings-page').getByRole('button', { name: '重新导入演示数据' }).click()
-  await expect(window.getByRole('status')).toContainText('已重新导入演示数据')
-  await expect(window.locator('.app')).toHaveAttribute('data-skin', 'warm_sun')
-  await expect(
-    window.locator('.settings-page').getByRole('button', { name: '暖阳厨房' })
-  ).toHaveClass(/active/)
-
-  // 前面新增的“测试燕麦”应被重置清掉，演示物品仍在
-  await window.getByRole('button', { name: '库存管理' }).click()
-  await expect(window.locator('.inventory-table tbody tr', { hasText: '测试燕麦' })).toHaveCount(0)
-  await expect(window.locator('.inventory-table tbody tr', { hasText: '鸡胸肉' })).toBeVisible()
 })

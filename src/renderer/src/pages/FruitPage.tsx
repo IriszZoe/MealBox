@@ -144,9 +144,9 @@ export function FruitPage({
           item={wasteTarget}
           onClose={() => setWasteTarget(null)}
           onDone={() => {
-            const wastedId = wasteTarget.id
             setWasteTarget(null)
-            void fetchPick([...shownIds, wastedId], shownIds)
+            // 是否还能抽到以库存为准：部分损耗后仍有库存的水果可再次被抽到，全损耗到 0 时后端自然不进候选
+            void fetchPick(shownIds, shownIds)
           }}
           showToast={showToast}
           onDataChanged={onDataChanged}

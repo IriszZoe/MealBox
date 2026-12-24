@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SKINS, SKIN_BACKGROUNDS } from '@shared/constants'
 import { initDatabase } from '@infrastructure/db'
 import { createRepositories } from '@infrastructure/createRepositories'
 import { DEFAULT_SETTINGS, getSettings } from '@application/settings'
@@ -56,5 +57,22 @@ describe('getSettings 用例', () => {
       fixedSeed: '',
       lastScene: '追剧'
     })
+  })
+})
+
+describe('皮肤启动底色配置', () => {
+  it('shared 的 SKIN_BACKGROUNDS 与 styles.css 各皮肤 --bg 保持一致', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../../src/renderer/src/styles.css'), 'utf8')
+    const readBg = (selector: string): string | undefined => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const block = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+      return /--bg:\s*([^;]+);/.exec(block)?.[1]?.trim()
+    }
+    for (const skin of SKINS) {
+      const selector = skin.id === 'warm_sun' ? '.app' : `.app[data-skin='${skin.id}']`
+      expect(readBg(selector), `${skin.id} 的 --bg 应与 SKIN_BACKGROUNDS 一致`).toBe(
+        SKIN_BACKGROUNDS[skin.id]
+      )
+    }
   })
 })

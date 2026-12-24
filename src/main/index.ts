@@ -19,7 +19,7 @@ import { getOperationLogs, hasUndoable } from '@application/logs'
 import { updateSettings } from '@application/updateSettings'
 import { resetDemoData } from '@application/resetDemoData'
 import { AppError, ErrorCodes, friendlyMessage } from '@shared/errors'
-import { SCENES, WASTE_REASONS, APP_NAME, APP_SLOGAN } from '@shared/constants'
+import { SCENES, WASTE_REASONS, APP_NAME, APP_SLOGAN, SKIN_BACKGROUNDS } from '@shared/constants'
 import { IPC } from '@shared/ipc'
 import type {
   AppInfo,
@@ -155,14 +155,6 @@ function resolveDatabasePath(): string {
 function readSkin(): AppInfo['skin'] {
   if (!repos) return 'warm_sun'
   return getSettings(repos.settings).skin
-}
-
-// 各皮肤启动底色，与 src/renderer/src/styles.css 中 .app 的 --bg 保持一致，
-// 避免深色皮肤启动时先闪现暖米色再变深
-const SKIN_BACKGROUND: Record<AppInfo['skin'], string> = {
-  warm_sun: '#fff7ec',
-  fresh_table: '#f4fbf1',
-  night_diner: '#2b2118'
 }
 
 function requireRepos(): Repositories {
@@ -373,7 +365,7 @@ function createWindow(): void {
     frame: false,
     show: false,
     title: `${APP_NAME}（MealBox）`,
-    backgroundColor: SKIN_BACKGROUND[readSkin()],
+    backgroundColor: SKIN_BACKGROUNDS[readSkin()],
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -467,9 +459,32 @@ function createWindow(): void {
   }
 }
 
-// 以原生 Wayland 重启自身；子进程未能启动时返回 false，由调用方继续用当前进程启动，
-// 避免直接退出导致应用“消失”
-function relaunchWithWayland(): boolean {
+// 以原生 Wayland 重启自身。子进程未能启动或启动后立即退出时返回 false，
+// 由调用方继续用当前进程启动，避免直接退出导致应用“消失”
+const WAYLAND_RELAUNCH_GRACE_MS = 1500
+
+function waitForChildAlive(child: ReturnType<typeof spawn>): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (alive: boolean): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      child.off('exit', onExit)
+      resolve(alive)
+    }
+    const onExit = (code: number | null, signal: NodeJS.Signals | null): void => {
+      console.warn(
+        `原生 Wayland 子进程提前退出（code=${code ?? 'null'}, signal=${signal ?? 'null'}），改用默认模式启动`
+      )
+      finish(false)
+    }
+    const timer = setTimeout(() => finish(true), WAYLAND_RELAUNCH_GRACE_MS)
+    child.once('exit', onExit)
+  })
+}
+
+async function relaunchWithWayland(): Promise<boolean> {
   try {
     const child = spawn(process.execPath, [waylandFlag, ...process.argv.slice(1)], {
       detached: true,
@@ -482,15 +497,21 @@ function relaunchWithWayland(): boolean {
     })
     // 启动失败时 spawn 会异步触发 error，需挂监听避免未捕获异常
     child.on('error', () => undefined)
+    if (child.pid === undefined) {
+      child.unref()
+      return false
+    }
     child.unref()
-    return child.pid !== undefined
+    // 成功 spawn 后仍需观察一个短暂窗口：若子进程立刻崩溃退出（如环境拒绝 ozone 参数），
+    // 父进程不能已经 exit，否则用户只会看到应用“消失”
+    return await waitForChildAlive(child)
   } catch {
     return false
   }
 }
 
-app.whenReady().then(() => {
-  if (needWaylandRelaunch && relaunchWithWayland()) {
+app.whenReady().then(async () => {
+  if (needWaylandRelaunch && (await relaunchWithWayland())) {
     app.exit(0)
     return
   }
