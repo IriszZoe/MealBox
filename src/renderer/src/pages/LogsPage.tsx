@@ -1,22 +1,21 @@
 import { useEffect, useState } from 'react'
 import type { OperationLogView } from '@shared/types'
+import type { Scene, WasteReason } from '@shared/constants'
+import {
+  localizeLogSummary,
+  opTypeLabel,
+  sceneLabel,
+  t,
+  wasteReasonLabel
+} from '@shared/i18n'
 
-const OP_LABELS: Record<OperationLogView['opType'], { label: string; icon: string }> = {
-  meal: { label: '正餐', icon: '🍱' },
-  snack: { label: '彩蛋', icon: '🍮' },
-  fruit: { label: '水果', icon: '🍎' },
-  waste: { label: '损耗', icon: '🗑️' },
-  restock: { label: '补货入库', icon: '🛒' }
+const OP_ICONS: Record<OperationLogView['opType'], string> = {
+  meal: '🍱',
+  snack: '🍮',
+  fruit: '🍎',
+  waste: '🗑️',
+  restock: '🛒'
 }
-
-const TYPE_FILTERS: Array<{ value: 'all' | OperationLogView['opType']; label: string }> = [
-  { value: 'all', label: '全部' },
-  { value: 'meal', label: '正餐' },
-  { value: 'snack', label: '彩蛋' },
-  { value: 'fruit', label: '水果' },
-  { value: 'waste', label: '损耗' },
-  { value: 'restock', label: '补货入库' }
-]
 
 function formatTime(iso: string): string {
   const date = new Date(iso)
@@ -47,7 +46,7 @@ export function LogsPage({ refreshToken = 0 }: { refreshToken?: number }): React
           setError(null)
         }
       } catch {
-        if (!cancelled) setError('操作记录加载失败，请稍后再试')
+        if (!cancelled) setError(t('logs.loadFail'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -57,9 +56,9 @@ export function LogsPage({ refreshToken = 0 }: { refreshToken?: number }): React
     }
   }, [refreshToken])
 
-  if (loading) return <p className="placeholder">加载中…</p>
+  if (loading) return <p className="placeholder">{t('logs.loading')}</p>
   if (error !== null) return <p className="hint-bar error">{error}</p>
-  if (logs.length === 0) return <p className="placeholder">还没有任何操作记录。</p>
+  if (logs.length === 0) return <p className="placeholder">{t('logs.empty')}</p>
 
   // 底层只支持撤销最近一条未撤销日志（需求 4.5），其余未撤销日志不再可撤销
   const firstActiveId = logs.find((log) => !log.undone)?.id ?? null
@@ -68,11 +67,18 @@ export function LogsPage({ refreshToken = 0 }: { refreshToken?: number }): React
       (typeFilter === 'all' || log.opType === typeFilter) &&
       (!onlyUndoable || log.id === firstActiveId)
   )
+  const filters: Array<{ value: 'all' | OperationLogView['opType']; label: string }> = [
+    { value: 'all', label: t('logs.filterAll') },
+    ...(['meal', 'snack', 'fruit', 'waste', 'restock'] as const).map((value) => ({
+      value,
+      label: opTypeLabel(value)
+    }))
+  ]
 
   return (
     <div className="logs-page">
       <div className="scene-row">
-        {TYPE_FILTERS.map((item) => (
+        {filters.map((item) => (
           <button
             key={item.value}
             type="button"
@@ -88,34 +94,40 @@ export function LogsPage({ refreshToken = 0 }: { refreshToken?: number }): React
             checked={onlyUndoable}
             onChange={(event) => setOnlyUndoable(event.target.checked)}
           />
-          只看可撤销
+          {t('logs.onlyUndoable')}
         </label>
       </div>
 
       {filtered.length === 0 ? (
-        <p className="placeholder">没有符合筛选条件的记录。</p>
+        <p className="placeholder">{t('logs.emptyFiltered')}</p>
       ) : (
         <ul className="almost-list logs-list">
           {filtered.map((log) => (
             <li key={log.id} className="almost-item log-item">
               <div className="log-main">
                 <span className="almost-name">
-                  {OP_LABELS[log.opType].icon} {OP_LABELS[log.opType].label}
+                  {OP_ICONS[log.opType]} {opTypeLabel(log.opType)}
                 </span>
                 <span className="log-detail">
-                  <span>{log.summary}</span>
-                  {log.note !== null && <span className="reason-chip">备注：{log.note}</span>}
+                  <span>{localizeLogSummary(log.summary)}</span>
+                  {log.note !== null && (
+                    <span className="reason-chip">{t('logs.note', { note: log.note })}</span>
+                  )}
                   <span className="log-time">{formatTime(log.createdAt)}</span>
                 </span>
                 <span className="log-right">
                   <span className={log.undone ? 'expired-tag' : 'near-tag'}>
-                    {log.undone ? '已撤销' : log.id === firstActiveId ? '可撤销' : '不可撤销'}
+                    {log.undone
+                      ? t('logs.statusUndone')
+                      : log.id === firstActiveId
+                        ? t('logs.statusUndoable')
+                        : t('logs.statusNotUndoable')}
                   </span>
                   <button
                     type="button"
                     onClick={() => setExpandedId((current) => (current === log.id ? null : log.id))}
                   >
-                    {expandedId === log.id ? '收起' : '详情'}
+                    {expandedId === log.id ? t('logs.collapse') : t('logs.detail')}
                   </button>
                 </span>
               </div>
@@ -132,17 +144,30 @@ export function LogsPage({ refreshToken = 0 }: { refreshToken?: number }): React
                   )}
                   <div className="reason-chips">
                     {log.detail.scene !== null && (
-                      <span className="reason-chip">场景：{log.detail.scene}</span>
+                      <span className="reason-chip">
+                        {t('logs.sceneTag', { scene: sceneLabel(log.detail.scene as Scene) })}
+                      </span>
                     )}
                     {log.detail.reason !== null && (
-                      <span className="reason-chip">原因：{log.detail.reason}</span>
+                      <span className="reason-chip">
+                        {t('logs.reasonTag', {
+                          reason:
+                            log.detail.reason === '坏掉' ||
+                            log.detail.reason === '过期' ||
+                            log.detail.reason === '其他'
+                              ? wasteReasonLabel(log.detail.reason as WasteReason)
+                              : log.detail.reason
+                        })}
+                      </span>
                     )}
                     {log.detail.seed !== null && (
-                      <span className="reason-chip">seed：{log.detail.seed}</span>
+                      <span className="reason-chip">
+                        {t('logs.seedTag', { seed: log.detail.seed })}
+                      </span>
                     )}
                     {log.detail.totalCalories > 0 && (
                       <span className="reason-chip">
-                        约 {formatQty(log.detail.totalCalories)} kcal
+                        {t('logs.caloriesTag', { calories: formatQty(log.detail.totalCalories) })}
                       </span>
                     )}
                   </div>

@@ -1,6 +1,9 @@
 export const APP_NAME = '开饭盲盒'
 export const APP_SLOGAN = '今天吃什么，开一盒就知道。'
 
+export const LANGS = ['zh', 'en'] as const
+export type Lang = (typeof LANGS)[number]
+
 export const ITEM_CATEGORIES = ['ingredient', 'snack', 'fruit'] as const
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number]
 

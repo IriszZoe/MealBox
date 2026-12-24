@@ -181,6 +181,11 @@ function readSkin(): AppInfo['skin'] {
   return getSettings(repos.settings).skin
 }
 
+function readLang(): AppInfo['lang'] {
+  if (!repos) return 'zh'
+  return getSettings(repos.settings).lang
+}
+
 /** 应用图标：开发态读项目 build/icon.png，打包态由 extraResources 复制到 resources/icon.png */
 function resolveAppIcon(): string {
   return app.isPackaged
@@ -217,7 +222,8 @@ function registerIpcHandlers(clock: Clock): void {
       version: app.getVersion(),
       dbPath: databasePath,
       skin: readSkin(),
-      lastSeed: repos ? getLastMealSeed(repos) : null
+      lastSeed: repos ? getLastMealSeed(repos) : null,
+      lang: readLang()
     }
   })
 
@@ -360,9 +366,11 @@ function registerIpcHandlers(clock: Clock): void {
       const skin = readStringField(input, 'skin', '')
       // 字段缺失（null）表示不修改；传空串是合法的“清除固定种子”（需求 4.1 空值语义）
       const fixedSeed = readStringField(input, 'fixedSeed', null)
+      const lang = readStringField(input, 'lang', '')
       updateSettings(requireRepos(), {
         skin: typeof skin === 'string' && skin !== '' ? (skin as UpdateSettingsInput['skin']) : undefined,
-        fixedSeed: fixedSeed === null ? undefined : fixedSeed
+        fixedSeed: fixedSeed === null ? undefined : fixedSeed,
+        lang: typeof lang === 'string' && lang !== '' ? (lang as UpdateSettingsInput['lang']) : undefined
       })
       return null
     })

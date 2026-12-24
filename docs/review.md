@@ -68,7 +68,7 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 
 ## 6. 结论
 
-需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、134 条单元测试、16 条 E2E、SQL 还原、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
+需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、153 条单元测试、20 条 E2E、SQL 还原、schema v1→v2 迁移、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
 
 ## 7. 二次 Review 跟进（交付后复查）
 
@@ -85,7 +85,7 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 
 二次 review 后复跑结果：`npm run lint`、`npm run typecheck`、`npm test`（129 条）、`npm run test:e2e`（15 条：smoke 13 + persistence 1 + reset 1）、`npm run package` 均通过；普通启动（不带 ozone 参数）实测父进程正常退出、原生 Wayland 子进程正常运行。
 
-交付走查补充：①顶栏“皮肤：xxx”徽章改为可点击下拉切换（与设置页共用 `skin` 状态并持久化，新增 E2E“顶栏皮肤徽章：点击即可切换皮肤并与设置页同步”）；②深夜食堂皮肤下过期行 / 过期标签 / 今天到期标签 / 错误提示条改为皮肤语义色变量，修复浅粉底配浅色文字看不清的问题（记录见 `docs/dogfood.md`）。当前单元测试 134 条，E2E 16 条（smoke 14 + persistence 1 + reset 1）。
+交付走查补充：①顶栏“皮肤：xxx”徽章改为可点击下拉切换（与设置页共用 `skin` 状态并持久化，新增 E2E“顶栏皮肤徽章：点击即可切换皮肤并与设置页同步”）；②深夜食堂皮肤下过期行 / 过期标签 / 今天到期标签 / 错误提示条改为皮肤语义色变量，修复浅粉底配浅色文字看不清的问题（记录见 `docs/dogfood.md`）。当前单元测试 153 条，E2E 20 条（smoke 14 + persistence 1 + reset 1 + inventory 1 + stats 1 + enhancements 1 + i18n 1）。
 
 ## 8. 第三次 Review 跟进（交付后复查）
 
@@ -105,3 +105,16 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 | 校验读在事务外（6）、渲染层请求竞态（9 其余）、E2E 每用例独立库（11）、main 拆模块与 CSP 收紧（13 其余） | 暂缓 | 单进程同步 better-sqlite3 下无并发竞态；渲染层竞态仅影响快速连点旧响应，风险低；smoke 共享演示库的耦合已在 `decisions.md` 1.18 记录且 reset 用例已拆出——均作为后续迭代项 |
 
 第三次 review 后复跑结果：`npm run lint`、`npm run typecheck`、`npm test`（134 条）、`npm run test:e2e`（16 条）、`npm run package` 均通过。
+
+
+## 9. 后续增强（Phase 1～5）实现与走查
+
+按 `plans/01-功能增强方案.md` 分 5 个阶段落地（每阶段独立 `feat:` 提交）：
+
+1. **Phase 1**：`getAlerts` + 顶栏提醒徽章、库存页状态 chips / 搜索 / 排序（默认临期优先）、一键损耗全部过期（确认弹窗、单条多物品 `waste` 日志可撤销）、`getUndoPreview` 撤销摘要（不加确认弹窗）。
+2. **Phase 2**：`operation_logs.op_type` 增加 `restock`，schema 升至 v2 并实现 v1 旧库重建迁移（单测覆盖）；补货「已买到，入库（+建议量）」事务写库存 + 置 done + 可撤销日志，另加「取消」删除 pending。
+3. **Phase 3**：统计报表页（`domain/stats.ts` + `application/stats.ts` + 只读 `stats:get`）：滚动 7 / 30 天概览、Top 5 菜谱 / 食材、损耗与场景、每日卡路里 SVG 趋势；`undone=1` 与窗口外不计。
+4. **Phase 4**：操作记录类型筛选 / 只看可撤销 / 展开详情；推荐卡所需食材与做后余量、换一批已看 / 剩余计数、缺料“已在补货清单”、会话级“今天不想吃”；水果剩余库存与候选数；设置页上次 seed 填入 / 复制（clipboard IPC）。
+5. **Phase 5**：`shared/i18n.ts` 字典 + `settings.lang` 持久化 + 顶栏语言下拉；全界面文案、错误码、固定理由与日志摘要模板本地化（菜谱 / 物品名等内容数据保持原文，见 `docs/decisions.md` 1.21）；重置演示数据恢复中文。
+
+最终验证：`npm run lint`、`npm run typecheck`、`npm test`（18 个文件 153 条）、`npm run test:e2e`（7 个 spec 20 条：smoke 14 + persistence 1 + reset 1 + inventory 1 + stats 1 + enhancements 1 + i18n 1）、`npm run package` 全部通过。折算 6 → 10（核心 4：正餐闭环、统计报表；延伸 6：彩蛋、水果、撤销、皮肤、自动提醒、多语言）。暂缓项（快捷单份消耗、导出备份 / 打开数据库目录、业务内容翻译）记录在 `plans/01-功能增强方案.md` 与 `docs/decisions.md` 1.20。

@@ -24,11 +24,12 @@ afterEach(() => {
 })
 
 describe('getSettings 用例', () => {
-  it('seed 默认值：暖阳厨房、无固定种子、场景随便', () => {
+  it('seed 默认值：暖阳厨房、无固定种子、场景随便、语言中文', () => {
     expect(getSettings(makeSettingsRepo())).toEqual({
       skin: 'warm_sun',
       fixedSeed: '',
-      lastScene: '随便'
+      lastScene: '随便',
+      lang: 'zh'
     })
   })
 
@@ -45,6 +46,7 @@ describe('getSettings 用例', () => {
     const settings = makeSettingsRepo()
     settings.set('skin', 'hack_skin')
     settings.set('last_scene', '不存在')
+    settings.set('lang', 'fr')
     expect(getSettings(settings)).toEqual(DEFAULT_SETTINGS)
   })
 
@@ -52,10 +54,12 @@ describe('getSettings 用例', () => {
     const settings = makeSettingsRepo()
     settings.set('skin', 'night_diner')
     settings.set('last_scene', '追剧')
+    settings.set('lang', 'en')
     expect(getSettings(settings)).toEqual({
       skin: 'night_diner',
       fixedSeed: '',
-      lastScene: '追剧'
+      lastScene: '追剧',
+      lang: 'en'
     })
   })
 })

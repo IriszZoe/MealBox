@@ -2,12 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ITEM_CATEGORIES, SCENES } from '@shared/constants'
 import type { InventoryRowView, UpsertItemInput } from '@shared/types'
 import { WasteDialog } from '../components/WasteDialog'
-
-const CATEGORY_LABELS: Record<(typeof ITEM_CATEGORIES)[number], string> = {
-  ingredient: '食材',
-  snack: '零食',
-  fruit: '水果'
-}
+import { categoryLabel, errorText, sceneLabel, t } from '@shared/i18n'
 
 type ExpiryLabel = { text: string; className: string } | null
 
@@ -44,9 +39,9 @@ function compareRows(a: InventoryRowView, b: InventoryRowView, sortMode: SortMod
 }
 
 function expiryLabel(row: InventoryRowView): ExpiryLabel {
-  if (row.expiryStatus === 'expired') return { text: '已过期', className: 'expired-tag' }
-  if (row.expiryStatus === 'today') return { text: '今天到期', className: 'today-tag' }
-  if (row.expiryStatus === 'near') return { text: '临期', className: 'near-tag' }
+  if (row.expiryStatus === 'expired') return { text: t('inv.statusExpired'), className: 'expired-tag' }
+  if (row.expiryStatus === 'today') return { text: t('inv.statusToday'), className: 'today-tag' }
+  if (row.expiryStatus === 'near') return { text: t('inv.statusNear'), className: 'near-tag' }
   return null
 }
 
@@ -79,7 +74,7 @@ export function InventoryPage({
       const data = await window.mealbox.getInventory()
       if (mountedRef.current) setRows(data)
     } catch {
-      if (mountedRef.current) showToast('库存加载失败，请稍后再试')
+      if (mountedRef.current) showToast(t('inv.loadFail'))
     } finally {
       if (mountedRef.current) setLoading(false)
     }
@@ -98,14 +93,18 @@ export function InventoryPage({
       try {
         const res = await window.mealbox.toggleFavorite(row.id)
         if (!res.ok) {
-          showToast(res.message)
+          showToast(errorText(res.code, res.message))
           return
         }
-        showToast(res.data.favorite ? `已标记偏爱 ${row.name}` : `已取消偏爱 ${row.name}`)
+        showToast(
+          res.data.favorite
+            ? t('inv.favOnToast', { name: row.name })
+            : t('inv.favOffToast', { name: row.name })
+        )
         onDataChanged()
         await reload()
       } catch {
-        showToast('操作失败，请稍后再试')
+        showToast(t('inv.actionFail'))
       }
     },
     [onDataChanged, reload, showToast]
@@ -121,23 +120,25 @@ export function InventoryPage({
 
   const wasteAllExpired = useCallback(async () => {
     if (wastingExpired) return
-    if (!window.confirm(`确定损耗全部 ${actionableExpired} 件已过期物品吗？`)) return
+    if (!window.confirm(t('inv.wasteConfirm', { count: actionableExpired }))) return
     setWastingExpired(true)
     try {
       const res = await window.mealbox.wasteExpired()
       if (!res.ok) {
-        showToast(res.message)
+        showToast(errorText(res.code, res.message))
         return
       }
       showToast(
-        res.data.count > 0 ? `已损耗 ${res.data.count} 件过期物品` : '没有已过期的库存'
+        res.data.count > 0
+          ? t('inv.wasteExpiredToast', { count: res.data.count })
+          : t('inv.noExpired')
       )
       if (res.data.count > 0) {
         onDataChanged()
         await reload()
       }
     } catch {
-      showToast('批量损耗失败，请稍后再试')
+      showToast(t('inv.wasteExpiredFail'))
     } finally {
       setWastingExpired(false)
     }
@@ -166,30 +167,30 @@ export function InventoryPage({
             className={`scene-chip${category === item ? ' active' : ''}`}
             onClick={() => setCategory(item)}
           >
-            {CATEGORY_LABELS[item]}
+            {categoryLabel(item)}
           </button>
         ))}
         <button type="button" className="primary-button" onClick={() => setEditing('new')}>
-          新增物品
+          {t('inv.add')}
         </button>
       </div>
 
-      <div className="alert-chips" role="group" aria-label="状态筛选">
+      <div className="alert-chips" role="group" aria-label={t('inv.filterGroup')}>
         {(
           [
-            ['expired', '已过期', expiredCount],
-            ['today', '今天到期', todayCount],
-            ['near', '临期', nearCount],
-            ['lowStock', '低库存', lowStockCount]
+            ['expired', t('inv.expiredChip', { count: expiredCount })],
+            ['today', t('inv.todayChip', { count: todayCount })],
+            ['near', t('inv.nearChip', { count: nearCount })],
+            ['lowStock', t('inv.lowChip', { count: lowStockCount })]
           ] as const
-        ).map(([key, label, count]) => (
+        ).map(([key, label]) => (
           <button
             key={key}
             type="button"
             className={`scene-chip alert-chip${alertFilter === key ? ' active' : ''}`}
             onClick={() => setAlertFilter((current) => (current === key ? 'all' : key))}
           >
-            {label} {count}
+            {label}
           </button>
         ))}
       </div>
@@ -198,20 +199,20 @@ export function InventoryPage({
         <input
           type="search"
           className="seed-input inventory-search"
-          placeholder="搜索名称或场景标签"
-          aria-label="搜索库存"
+          placeholder={t('inv.searchPlaceholder')}
+          aria-label={t('inv.searchAria')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
         <select
           className="inventory-sort"
-          aria-label="排序方式"
+          aria-label={t('inv.sortAria')}
           value={sortMode}
           onChange={(event) => setSortMode(event.target.value as SortMode)}
         >
-          <option value="expiry">临期优先</option>
-          <option value="name">按名称</option>
-          <option value="quantity">按数量</option>
+          <option value="expiry">{t('inv.sortExpiry')}</option>
+          <option value="name">{t('inv.sortName')}</option>
+          <option value="quantity">{t('inv.sortQuantity')}</option>
         </select>
         {actionableExpired > 0 && (
           <button
@@ -220,30 +221,32 @@ export function InventoryPage({
             disabled={wastingExpired}
             onClick={() => void wasteAllExpired()}
           >
-            {wastingExpired ? '处理中…' : `一键损耗全部过期（${actionableExpired}）`}
+            {wastingExpired
+              ? t('inv.processing')
+              : t('inv.wasteExpired', { count: actionableExpired })}
           </button>
         )}
       </div>
 
       {loading ? (
-        <p className="placeholder">加载中…</p>
+        <p className="placeholder">{t('inv.loading')}</p>
       ) : visible.length === 0 ? (
         <p className="placeholder">
           {rows.some((row) => row.category === category)
-            ? '没有符合筛选 / 搜索条件的物品。'
-            : '该分类下还没有物品，点“新增物品”录入。'}
+            ? t('inv.emptyFiltered')
+            : t('inv.emptyCategory')}
         </p>
       ) : (
         <table className="inventory-table">
           <thead>
             <tr>
-              <th>物品</th>
-              <th>数量</th>
-              <th>过期日</th>
-              <th>最低库存</th>
-              <th>状态</th>
-              <th>偏爱</th>
-              <th>操作</th>
+              <th>{t('inv.colName')}</th>
+              <th>{t('inv.colQty')}</th>
+              <th>{t('inv.colExpiry')}</th>
+              <th>{t('inv.colMin')}</th>
+              <th>{t('inv.colStatus')}</th>
+              <th>{t('inv.colFavorite')}</th>
+              <th>{t('inv.colActions')}</th>
             </tr>
           </thead>
           <tbody>
@@ -262,15 +265,17 @@ export function InventoryPage({
                   <td>
                     <span className="status-tags">
                       {label !== null && <span className={label.className}>{label.text}</span>}
-                      {row.lowStock && <span className="near-tag">低库存</span>}
-                      {!label && !row.lowStock && <span className="reason-chip">正常</span>}
+                      {row.lowStock && <span className="near-tag">{t('inv.statusLow')}</span>}
+                      {!label && !row.lowStock && (
+                        <span className="reason-chip">{t('inv.statusNormal')}</span>
+                      )}
                     </span>
                   </td>
                   <td>
                     <button
                       type="button"
                       className={`star${row.favorite ? ' active' : ''}`}
-                      title={row.favorite ? '取消偏爱' : '标记偏爱'}
+                      title={row.favorite ? t('inv.favRemove') : t('inv.favAdd')}
                       onClick={() => void toggleFavorite(row)}
                     >
                       {row.favorite ? '★' : '☆'}
@@ -278,10 +283,10 @@ export function InventoryPage({
                   </td>
                   <td className="row-actions">
                     <button type="button" onClick={() => setEditing(row)}>
-                      编辑
+                      {t('inv.edit')}
                     </button>
                     <button type="button" onClick={() => setWasteItem(row)}>
-                      损耗
+                      {t('inv.waste')}
                     </button>
                   </td>
                 </tr>
@@ -367,24 +372,28 @@ function ItemForm({
     try {
       const res = await window.mealbox.upsertItem(form)
       if (!res.ok) {
-        showToast(res.message)
+        showToast(errorText(res.code, res.message))
         return
       }
-      showToast(initial === null ? '已新增物品' : '已保存修改')
+      showToast(initial === null ? t('inv.savedAdd') : t('inv.savedEdit'))
       onSaved()
     } catch {
-      showToast('保存失败，请稍后再试')
+      showToast(t('inv.saveFail'))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <div className="modal-mask" role="dialog" aria-label="物品表单">
+    <div className="modal-mask" role="dialog" aria-label={t('inv.formAria')}>
       <div className="modal">
-        <h3>{initial === null ? '新增物品' : `编辑 ${initial.name}`}</h3>
+        <h3>
+          {initial === null
+            ? t('inv.formAddTitle')
+            : t('inv.formEditTitle', { name: initial.name })}
+        </h3>
         <label className="form-row">
-          <span>名称</span>
+          <span>{t('inv.fieldName')}</span>
           <input
             type="text"
             value={form.name}
@@ -392,20 +401,20 @@ function ItemForm({
           />
         </label>
         <label className="form-row">
-          <span>分类</span>
+          <span>{t('inv.fieldCategory')}</span>
           <select
             value={form.category}
             onChange={(event) => setForm({ ...form, category: event.target.value as UpsertItemInput['category'] })}
           >
             {ITEM_CATEGORIES.map((item) => (
               <option key={item} value={item}>
-                {CATEGORY_LABELS[item]}
+                {categoryLabel(item)}
               </option>
             ))}
           </select>
         </label>
         <div className="form-row">
-          <span>场景标签</span>
+          <span>{t('inv.fieldScenes')}</span>
           <div className="scene-row form-scene-tags">
             {SCENES.filter((scene) => scene !== '随便').map((scene) => (
               <button
@@ -421,31 +430,31 @@ function ItemForm({
                   })
                 }
               >
-                {scene}
+                {sceneLabel(scene)}
               </button>
             ))}
           </div>
         </div>
         <label className="form-row">
-          <span>图标</span>
+          <span>{t('inv.fieldIcon')}</span>
           <input
             type="text"
-            placeholder="emoji，可选"
+            placeholder={t('inv.placeholderIcon')}
             value={form.icon ?? ''}
             onChange={(event) => setForm({ ...form, icon: event.target.value === '' ? null : event.target.value })}
           />
         </label>
         <label className="form-row">
-          <span>单位</span>
+          <span>{t('inv.fieldUnit')}</span>
           <input
             type="text"
-            placeholder="个 / 份 / 盒，可选"
+            placeholder={t('inv.placeholderUnit')}
             value={form.unit ?? ''}
             onChange={(event) => setForm({ ...form, unit: event.target.value === '' ? null : event.target.value })}
           />
         </label>
         <label className="form-row">
-          <span>卡路里/单位</span>
+          <span>{t('inv.fieldCalories')}</span>
           <input
             type="number"
             min="0"
@@ -459,7 +468,7 @@ function ItemForm({
           />
         </label>
         <label className="form-row">
-          <span>数量</span>
+          <span>{t('inv.fieldQty')}</span>
           <input
             type="number"
             min="0"
@@ -468,7 +477,7 @@ function ItemForm({
           />
         </label>
         <label className="form-row">
-          <span>过期日</span>
+          <span>{t('inv.fieldExpiry')}</span>
           <input
             type="date"
             value={form.expireDate ?? ''}
@@ -478,7 +487,7 @@ function ItemForm({
           />
         </label>
         <label className="form-row">
-          <span>最低库存</span>
+          <span>{t('inv.fieldMin')}</span>
           <input
             type="number"
             min="0"
@@ -488,10 +497,10 @@ function ItemForm({
         </label>
         <div className="egg-actions">
           <button type="button" className="primary-button" disabled={saving} onClick={() => void save()}>
-            {saving ? '保存中…' : '保存'}
+            {saving ? t('inv.saving') : t('inv.save')}
           </button>
           <button type="button" onClick={onClose}>
-            取消
+            {t('inv.cancel')}
           </button>
         </div>
       </div>

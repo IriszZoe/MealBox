@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { WASTE_REASONS, type WasteReason } from '@shared/constants'
 import type { InventoryRowView } from '@shared/types'
+import { errorText, t, wasteReasonLabel } from '@shared/i18n'
 
 /** 损耗弹窗（需求 5.3）：数量默认 1、原因默认坏掉、备注可选 */
 export function WasteDialog({
@@ -24,7 +25,7 @@ export function WasteDialog({
   const submit = (): void => {
     const qty = Number(quantity)
     if (!Number.isFinite(qty) || qty <= 0) {
-      showToast('损耗数量必须是正数')
+      showToast(t('waste.invalidQty'))
       return
     }
     void (async () => {
@@ -37,14 +38,14 @@ export function WasteDialog({
           note: note.trim() === '' ? null : note.trim()
         })
         if (!res.ok) {
-          showToast(res.message)
+          showToast(errorText(res.code, res.message))
           return
         }
-        showToast(`已损耗 ${item.name} ×${qty}`)
+        showToast(t('waste.doneToast', { name: item.name, qty }))
         onDataChanged()
         onDone()
       } catch {
-        showToast('损耗失败，请稍后再试')
+        showToast(t('waste.fail'))
       } finally {
         setSubmitting(false)
       }
@@ -52,15 +53,15 @@ export function WasteDialog({
   }
 
   return (
-    <div className="modal-mask" role="dialog" aria-label="损耗弹窗">
+    <div className="modal-mask" role="dialog" aria-label={t('waste.dialog')}>
       <div className="modal">
-        <h3>损耗 {item.icon ?? ''} {item.name}</h3>
+        <h3>{t('waste.title', { icon: item.icon ?? '', name: item.name })}</h3>
         <p className="modal-sub">
-          当前库存 {item.quantity} {item.unit ?? ''}
-          {item.expiryStatus === 'expired' ? '，已过期只能损耗' : ''}
+          {t('waste.current', { qty: item.quantity, unit: item.unit ?? '' })}
+          {item.expiryStatus === 'expired' ? t('waste.expiredHint') : ''}
         </p>
         <label className="form-row">
-          <span>数量</span>
+          <span>{t('waste.qty')}</span>
           <input
             type="number"
             min="0"
@@ -70,30 +71,30 @@ export function WasteDialog({
           />
         </label>
         <label className="form-row">
-          <span>原因</span>
+          <span>{t('waste.reason')}</span>
           <select value={reason} onChange={(event) => setReason(event.target.value as WasteReason)}>
-            {WASTE_REASONS.map((reason) => (
-              <option key={reason} value={reason}>
-                {reason}
+            {WASTE_REASONS.map((value) => (
+              <option key={value} value={value}>
+                {wasteReasonLabel(value)}
               </option>
             ))}
           </select>
         </label>
         <label className="form-row">
-          <span>备注</span>
+          <span>{t('waste.note')}</span>
           <input
             type="text"
-            placeholder="可选"
+            placeholder={t('waste.notePlaceholder')}
             value={note}
             onChange={(event) => setNote(event.target.value)}
           />
         </label>
         <div className="egg-actions">
           <button type="button" className="primary-button" disabled={submitting} onClick={submit}>
-            {submitting ? '处理中…' : '确认损耗'}
+            {submitting ? t('waste.processing') : t('waste.confirm')}
           </button>
           <button type="button" onClick={onClose}>
-            取消
+            {t('waste.cancel')}
           </button>
         </div>
       </div>

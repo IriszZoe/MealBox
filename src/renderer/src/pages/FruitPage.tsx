@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { FruitPickView, InventoryRowView, PickFruitResponse } from '@shared/types'
 import { WasteDialog } from '../components/WasteDialog'
+import { errorText, localizeReason, t } from '@shared/i18n'
 
 function formatQty(qty: number): string {
   return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
@@ -28,7 +29,7 @@ export function FruitPage({
         setResponse(data)
         setShownIds(shown)
       } catch {
-        showToast('抽取失败，请稍后再试')
+        showToast(t('fruit.pickFail'))
       } finally {
         setLoading(false)
       }
@@ -53,15 +54,15 @@ export function FruitPage({
     try {
       const res = await window.mealbox.confirmFruit({ itemId: current.itemId, seed: response?.seed })
       if (!res.ok) {
-        showToast(res.message)
+        showToast(errorText(res.code, res.message))
         return
       }
-      showToast(`已扣库存，${current.name} 吃掉了`)
+      showToast(t('fruit.confirmedToast', { name: current.name }))
       onDataChanged()
       // 吃掉后重新抽一个，保持页面可连续操作
       await fetchPick(shownIds, shownIds)
     } catch {
-      showToast('确认失败，请稍后再试')
+      showToast(t('fruit.confirmFail'))
     } finally {
       setConfirming(false)
     }
@@ -76,12 +77,12 @@ export function FruitPage({
       const rows = await window.mealbox.getInventory()
       const row = rows.find((item) => item.id === picked.itemId)
       if (!row) {
-        showToast('找不到这个水果，请刷新后重试')
+        showToast(t('fruit.notFound'))
         return
       }
       setWasteTarget(row)
     } catch {
-      showToast('加载水果信息失败，请稍后再试')
+      showToast(t('fruit.loadFail'))
     } finally {
       setOpeningWaste(false)
     }
@@ -93,43 +94,46 @@ export function FruitPage({
     <div className="meal-page">
       <div className="scene-row">
         <button type="button" className="primary-button" disabled={loading} onClick={start}>
-          {loading ? '抽取中…' : '抽个水果'}
+          {loading ? t('fruit.drawing') : t('fruit.draw')}
         </button>
       </div>
 
       {response?.exhausted === true && (
-        <p className="hint-bar warn">水果都展示完了，去库存页补一点吧。</p>
+        <p className="hint-bar warn">{t('fruit.exhausted')}</p>
       )}
 
       {response === null && !loading && (
-        <p className="placeholder">随时可抽，不强制每餐都吃水果。</p>
+        <p className="placeholder">{t('fruit.placeholder')}</p>
       )}
       {response !== null && current === null && !response.exhausted && (
-        <p className="placeholder">当前没有可吃的水果（过期或缺货的不会出现），先去库存管理补货吧。</p>
+        <p className="placeholder">{t('fruit.noCandidates')}</p>
       )}
 
       {current !== null && (
-        <section className="recommend-card" aria-label="水果卡">
+        <section className="recommend-card" aria-label={t('fruit.card')}>
           <div className="fruit-head">
             <span className="fruit-icon">{current.icon ?? '🍎'}</span>
             <div className="fruit-meta">
               <h3 className="recommend-name">{current.name}</h3>
-              <span className="calorie-badge">约 {current.calories} kcal</span>
+              <span className="calorie-badge">{t('meal.calories', { calories: current.calories })}</span>
             </div>
           </div>
           <div className="reason-chips">
             <span className="reason-chip">
-              剩余库存 {formatQty(current.remainingQty)} {current.unit ?? ''}
+              {t('fruit.remainingStock', {
+                qty: formatQty(current.remainingQty),
+                unit: current.unit ?? ''
+              })}
             </span>
             {current.reason.map((reason) => (
               <span key={reason} className="reason-chip">
-                {reason}
+                {localizeReason(reason)}
               </span>
             ))}
           </div>
           <div className="recommend-actions">
             <button type="button" onClick={refresh} disabled={loading}>
-              换一批
+              {t('fruit.refresh')}
             </button>
             <button
               type="button"
@@ -137,15 +141,17 @@ export function FruitPage({
               disabled={confirming}
               onClick={() => void confirm()}
             >
-              {confirming ? '确认中…' : '确认吃掉'}
+              {confirming ? t('fruit.confirming') : t('fruit.confirm')}
             </button>
             <button type="button" onClick={() => void openWaste()} disabled={openingWaste}>
-              {openingWaste ? '加载中…' : '损耗'}
+              {openingWaste ? t('fruit.loading') : t('fruit.waste')}
             </button>
           </div>
           <p className="placeholder">
-            共 {response?.candidateCount ?? 0} 个候选，换一批还可看{' '}
-            {Math.max(0, (response?.picks.length ?? 0) - 1)} 个。
+            {t('fruit.candidateCount', {
+              total: response?.candidateCount ?? 0,
+              remaining: Math.max(0, (response?.picks.length ?? 0) - 1)
+            })}
           </p>
         </section>
       )}

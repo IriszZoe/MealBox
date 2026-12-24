@@ -350,12 +350,15 @@ describe('库存管理用例', () => {
 describe('设置与日志用例', () => {
   it('updateSettings 校验皮肤并归一化 fixedSeed', () => {
     const repos = makeRepos()
-    updateSettings(repos, { skin: 'fresh_table', fixedSeed: ' 42 ' })
+    updateSettings(repos, { skin: 'fresh_table', fixedSeed: ' 42 ', lang: 'en' })
     expect(repos.settings.get('skin')).toBe('fresh_table')
     expect(repos.settings.get('fixed_seed')).toBe('42')
-    updateSettings(repos, { fixedSeed: '   ' })
+    expect(repos.settings.get('lang')).toBe('en')
+    updateSettings(repos, { fixedSeed: '   ', lang: 'zh' })
     expect(repos.settings.get('fixed_seed')).toBe('')
+    expect(repos.settings.get('lang')).toBe('zh')
     expectAppError(() => updateSettings(repos, { skin: 'dark' as never }), ErrorCodes.INVALID_ARGUMENT)
+    expectAppError(() => updateSettings(repos, { lang: 'fr' as never }), ErrorCodes.INVALID_ARGUMENT)
   })
 
   it('getOperationLogs 生成摘要与状态', () => {

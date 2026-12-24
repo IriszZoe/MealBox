@@ -6,14 +6,17 @@
 
 ## 功能一览
 
-- **正餐盲盒**：选场景（追剧 / 加班 / 早餐 / 待客 / 随便）→ 从库存可做的菜谱中推荐 → 查看推荐理由、卡路里合计与文字做法 → 换一批 / 确认做菜扣库存；页面下方“差一点能做”列出缺料菜谱，可一键加入补货清单。
+- **正餐盲盒**：选场景（追剧 / 加班 / 早餐 / 待客 / 随便）→ 从库存可做的菜谱中推荐 → 查看推荐理由、卡路里合计、所需食材与做后余量、文字做法 → 换一批（显示已看 / 剩余候选数）/ 今天不想吃（会话级排除）/ 确认做菜扣库存；页面下方“差一点能做”列出缺料菜谱，已加入补货的显示“已在补货清单”。
 - **餐后彩蛋**：正餐确认后可选抽零食 / 水果组合（不强制），支持换一批、确认吃掉、关闭。
-- **水果盲盒**：独立入口随时抽一个水果，临期与偏爱优先、换一批不重复；可确认吃掉，也可直接在结果卡损耗。
-- **库存管理**：食材 / 零食 / 水果三分类；新增 / 编辑（含场景标签）、临期 / 今天到期 / 已过期 / 低库存标签、偏爱星标、损耗弹窗。
-- **补货清单**：待补货 / 已完成两个 Tab；来源区分“缺料 / 低库存”；标记完成不物理删除。
-- **操作记录与撤销**：正餐 / 彩蛋 / 水果 / 损耗统一写日志；顶栏“撤销最近一次”回滚库存与补货变更，当前打开的操作记录、库存、补货页即时刷新。
+- **水果盲盒**：独立入口随时抽一个水果，临期与偏爱优先、换一批不重复；结果卡显示剩余库存与候选数，可确认吃掉，也可直接在结果卡损耗。
+- **库存管理**：食材 / 零食 / 水果三分类；状态筛选 chips（已过期 / 今天到期 / 临期 / 低库存）、搜索名称或场景标签、排序（临期优先 / 名称 / 数量）、一键损耗全部过期（确认，可撤销）；新增 / 编辑（含场景标签）、状态标签、偏爱星标、损耗弹窗。
+- **补货清单**：待补货 / 已完成两个 Tab；来源区分“缺料 / 低库存”；「已买到，入库（+建议量）」同时加库存、置完成并写可撤销的 `restock` 日志，「取消」删除待补货建议；已完成不物理删除。
+- **操作记录与撤销**：正餐 / 彩蛋 / 水果 / 损耗 / 补货入库统一写日志；类型筛选、只看可撤销、展开详情（物品前后数量、场景、seed、原因、卡路里）；顶栏“撤销最近一次”显示最近摘要并回滚库存与补货变更，当前打开的页面即时刷新。
+- **统计报表**：独立导航页，滚动 7 / 30 天聚合正餐 / 彩蛋 / 水果 / 损耗 / 补货入库次数、日均卡路里、最常做的菜 Top 5、消耗食材 Top 5、损耗原因、场景分布与每日卡路里 SVG 趋势。
+- **提醒**：顶栏 🔔 徽章统计仍有库存的过期 / 今天到期 / 临期 / 低库存数量，点击进入库存页；应用内提醒，不发系统通知。
 - **餐桌皮肤**：暖阳厨房 / 清新餐桌 / 深夜食堂三套暖色系，顶栏皮肤徽章与设置页均可即时切换并持久化；窗口启动底色跟随皮肤。
-- **固定随机种子**：填入后同输入同结果（便于演示复现），留空则每次随机并把 seed 记入推荐结果与操作日志。
+- **中英文切换**：顶栏语言下拉切换中文 / English 并持久化 `settings.lang`；界面文案、错误提示与固定理由模板本地化（菜谱 / 物品名等内容保持原文），重启后保留。
+- **固定随机种子**：填入后同输入同结果（便于演示复现），留空则每次随机并把 seed 记入推荐结果与操作日志；设置页显示上次抽取 seed，支持一键填入 / 复制。
 - **内置演示数据**：34 个物品、18 个组合（12 个菜谱 + 6 个零食 / 水果组合）及预埋的临期、过期、缺货、低库存场景；“重新导入演示数据”可从设置页恢复。
 - **WSLg 适配**：自动切原生 Wayland（`--ozone-platform=wayland`）、无边框窗口 + 应用内自绘标题栏、内置暖色光标主题与统一光标大小、失焦 / 最小化恢复输入。
 
@@ -34,7 +37,7 @@
 MealBox/
 ├─ .env                      # 本地演示配置（DB_PATH 等）
 ├─ database/
-│  ├─ schema.sql             # 建表 + 索引 + PRAGMA user_version = 1
+│  ├─ schema.sql             # 建表 + 索引 + PRAGMA user_version = 2
 │  └─ seed.sql               # 演示数据（可重复导入）
 ├─ docs/                     # 需求、架构、分层、数据库、规则、决策、Dogfood、Review、QA
 ├─ plans/00-roadmap.md       # 10 课时路线图与测试覆盖落点
@@ -129,7 +132,7 @@ sudo bash scripts/install-wslg-entry.sh
 
 ## 数据库与 SQL 导入
 
-- `database/schema.sql`：8 张表 + 4 个索引 + `PRAGMA user_version = 1`；用 `user_version` 区分“全新空库”与“被用户清空的库”，避免误重置（`docs/decisions.md` 1.14）。
+- `database/schema.sql`：8 张表 + 4 个索引 + `PRAGMA user_version = 2`；用 `user_version` 区分“全新空库”与“被用户清空的库”，避免误重置（`docs/decisions.md` 1.14）；v1 → v2 启动时自动重建 `operation_logs` 以允许 `op_type='restock'`（`docs/database.md`、`docs/decisions.md` 1.20）。
 - `database/seed.sql`：演示数据，开头会清空业务表并重插（可重复导入，运行时会同步重置 `settings` 与 `sqlite_sequence`）。
 - 已从空库验证：执行两份 SQL 后得到 `items 34 / inventory 34 / combos 18 / combo_items 49 / favorite_items 3 / settings 3 / shopping_list 0 / operation_logs 0`。
 
@@ -152,8 +155,8 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 |---|---|
 | `npm run lint` | ESLint 检查（含分层 import 限制：`src/domain` / `src/application` / `src/renderer` 等） |
 | `npm run typecheck` | `tsc --noEmit` 检查 node 侧与 web 侧两个工程 |
-| `npm test` | Vitest 单元测试：15 个测试文件、134 条用例（domain / application / infrastructure） |
-| `npm run test:e2e` | 先构建再运行 Playwright Electron 端到端测试：16 条（`smoke.spec.ts` 14 条 + `persistence.spec.ts` 1 条 + `reset.spec.ts` 1 条），需要 WSLg 图形会话 |
+| `npm test` | Vitest 单元测试：18 个测试文件、153 条用例（domain / application / infrastructure） |
+| `npm run test:e2e` | 先构建再运行 Playwright Electron 端到端测试：7 个 spec、20 条（smoke 14 + persistence 1 + reset 1 + inventory 1 + stats 1 + enhancements 1 + i18n 1），需要 WSLg 图形会话 |
 | `npm run package` | 构建并打包 Linux 解包目录到 `release/linux-unpacked/mealbox`；`build` 配置了 `electronDist` 指向本地 `node_modules/electron/dist` 且 `npmRebuild: false`，不依赖网络下载 Electron，也不需要 `make` |
 | `npm run dist` | 同 `electron-builder`（当前 `linux.target` 为 `dir`，输出与 `package` 相同的解包目录） |
 
@@ -169,27 +172,30 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 
 **推荐演示路径**：
 
-1. 正餐盲盒选场景 → 点“今天吃什么”：查看推荐卡的理由 chips、卡路里合计、展开“查看做法”；点“换一批”换到不同菜谱；到“差一点能做”里找到虾仁炒蛋，点“加入补货清单”。
+1. 正餐盲盒选场景 → 点“今天吃什么”：查看推荐卡的理由 chips、卡路里合计、展开“所需食材与做后余量”“查看做法”；点“换一批”换到不同菜谱并查看已看 / 剩余计数，点“今天不想吃”会话级排除当前菜；到“差一点能做”里找到虾仁炒蛋，点“加入补货清单”，按钮变为“已在补货清单”。
 2. 点“确认做菜” → 查看 Toast“已扣库存” → 餐后彩蛋卡片可选“来一个”或“不用了”（不强制）。
-3. 水果盲盒：点“抽个水果”（香蕉因临期 + 偏爱排前；过期猕猴桃与缺货草莓不会出现）→ 选“换一批”/“确认吃掉”/“损耗”。
-4. 库存管理：三个分类 Tab、过期行高亮、临期 / 低库存标签；试一次新增 / 编辑物品（含场景标签）、点星标切换偏爱、损耗弹窗（默认数量 1、原因“坏掉”、可写备注）。
-5. 补货清单：查看“待补货”（含来源：缺料 / 低库存）→ 点“标记完成” → 切到“已完成”Tab（不物理删除）。
-6. 顶栏点“撤销最近一次”：Toast 提示库存已恢复；停在当前页面（或进操作记录页）可看到最新日志状态即时变为“已撤销”。
-7. 操作记录页：查看正餐 / 彩蛋 / 水果 / 损耗日志、备注与“可撤销 / 已撤销”状态。
-8. 顶栏点击“皮肤：xxx”徽章可直接切换三套皮肤（设置页按钮同步）；设置页可填固定种子并保存（切走再回到设置页仍保留），清空保存后恢复随机；点“重新导入演示数据”确认后皮肤与库存恢复初始状态。关闭并重新启动应用，皮肤与新增 / 修改的库存仍保留。
+3. 水果盲盒：点“抽个水果”（香蕉因临期 + 偏爱排前；过期猕猴桃与缺货草莓不会出现）→ 查看剩余库存与候选数，选“换一批”/“确认吃掉”/“损耗”。
+4. 库存管理：三个分类 Tab、状态筛选 chips / 搜索 / 排序、过期行高亮、临期 / 低库存标签；试一次新增 / 编辑物品（含场景标签）、点星标切换偏爱、损耗弹窗（默认数量 1、原因“坏掉”、可写备注）、一键损耗全部过期并撤销。
+5. 补货清单：查看“待补货”（含来源：缺料 / 低库存）→ 点“已买到，入库（+建议量）”看库存增加与已完成 Tab（或点“取消”删除待补货）→ 顶栏撤销可恢复库存与待补货状态。
+6. 顶栏提醒徽章查看临期 / 低库存数量并点击进库存页；点“撤销最近一次”（按钮上显示最近一条摘要）：Toast 提示库存已恢复，当前页 / 操作记录状态即时变为“已撤销”。
+7. 操作记录页：按类型筛选、勾选“只看可撤销”、展开“详情”查看物品前后数量、场景、seed、原因与卡路里。
+8. 统计页：切换近 7 天 / 近 30 天，查看概览卡、Top 5、损耗与场景分布、每日卡路里折线图。
+9. 顶栏点击皮肤徽章 / 语言下拉可切换三套皮肤与中文 / English（设置页皮肤按钮同步）；设置页可填固定种子并保存（切走再回到设置页仍保留），查看上次 seed 并一键填入 / 复制，清空种子后恢复随机；点“重新导入演示数据”确认后皮肤、语言与库存恢复初始状态。关闭并重新启动应用，皮肤、语言与新增 / 修改的库存仍保留。
 
 ## 评分证据索引
 
 | 评分项 | 折算 | 主要证据 |
 |---|---:|---|
-| 正餐盲盒完整闭环 | 2 | `src/application/recommendMeal.ts`、`confirmMeal.ts`、`consume.ts`、`undoLast.ts`；`src/domain/meal.ts`、`consume.ts`、`calories.ts`；`tests/application/recommendMeal.test.ts`、`tests/application/consume.test.ts`、`tests/domain/meal.test.ts`；E2E `tests/e2e/smoke.spec.ts` 前 4 条正餐用例 |
+| 正餐盲盒完整闭环 | 2 | `src/application/recommendMeal.ts`、`confirmMeal.ts`、`consume.ts`、`undoLast.ts`；`src/domain/meal.ts`、`consume.ts`、`calories.ts`；`tests/application/recommendMeal.test.ts`、`tests/application/consume.test.ts`、`tests/domain/meal.test.ts`；E2E `tests/e2e/smoke.spec.ts` 正餐用例 |
+| 统计报表 | 2 | `src/domain/stats.ts`、`src/application/stats.ts`、`src/renderer/src/pages/StatsPage.tsx`；`tests/domain/stats.test.ts`、`tests/application/stats.test.ts`；E2E `tests/e2e/stats.spec.ts` |
 | 餐后彩蛋 | 1 | `src/application/recommendSnack.ts`、`confirmSnack.ts`；`tests/application/snack.test.ts`；E2E“正餐盲盒：确认做菜扣库存弹彩蛋，彩蛋可换一批与确认吃掉，可撤销” |
 | 水果盲盒 | 1 | `src/application/pickFruit.ts`、`confirmFruit.ts`；`tests/application/fruit.test.ts`；E2E“水果盲盒：抽取、确认吃掉并撤销”“水果盲盒：结果卡可直接损耗并撤销” |
-| 操作记录与撤销 | 1 | `src/application/logs.ts`、`undoLast.ts`；`src/domain/undoPayload.ts`；`tests/application/consume.test.ts` 撤销用例；E2E“操作记录：在当前页使用顶栏撤销后状态即时刷新” |
+| 操作记录与撤销 | 1 | `src/application/logs.ts`、`undoLast.ts`；`src/domain/undoPayload.ts`；`tests/application/consume.test.ts`、`fruit.test.ts`；E2E“操作记录：在当前页使用顶栏撤销后状态即时刷新” |
 | 餐桌皮肤切换 | 1 | `src/renderer/src/styles.css`、`src/main/index.ts`（`SKIN_BACKGROUNDS`）、`src/renderer/src/App.tsx`（顶栏皮肤下拉）；`tests/application/settings.test.ts`；E2E“设置：切换皮肤即时生效”“顶栏皮肤徽章：点击即可切换皮肤并与设置页同步”“重启后皮肤与新增库存仍生效” |
-| 内容完整性（不单独折算） | — | 库存管理 / 补货（`src/application/inventory.ts`、`shopping.ts`、`tests/application/shopping.test.ts`、`fruit.test.ts`）；卡路里合计（`src/domain/calories.ts` + 单测）；文字做法与缺料（`src/domain/meal.ts`、`getAlmostReadyCombos`）；临期优先与过期只能损耗（`src/domain/time.ts`、`rules.md` 第 3 节）；偏爱（`favoriteRepository.ts`、`tests/domain/meal.test.ts`）；损耗（`src/application/wasteItem.ts`、E2E 损耗用例） |
-| 工程与交付 | — | `docs/requirements.md`、`architecture.md`、`layers.md`、`database.md`、`rules.md`、`decisions.md`、`dogfood.md`、`review.md`、`qa.md`；Git 历史 20+ 次提交；`npm run lint` / `typecheck` / `test` / `test:e2e`；`database/*.sql`；本 README |
-
+| 自动提醒 | 1 | `src/application/inventory.ts`（`getAlerts`）、`src/renderer/src/App.tsx`（顶栏 🔔 徽章）、`InventoryPage.tsx`（状态 chips / 搜索 / 排序 / 一键损耗过期）；`tests/application/fruit.test.ts`；E2E `tests/e2e/inventory.spec.ts` |
+| 中英文界面切换（i18n） | 1 | `src/shared/i18n.ts`、`src/application/settings.ts`（`lang`）、`src/renderer/src/App.tsx`（顶栏语言下拉）；`tests/application/i18n.test.ts`、`settings.test.ts`；E2E `tests/e2e/i18n.spec.ts` |
+| 内容完整性（不单独折算） | — | 库存管理 / 补货 / 入库与取消 / 批量损耗过期（`inventory.ts`、`shopping.ts`、`wasteItem.ts`、`tests/application/shopping.test.ts`、`fruit.test.ts`）；卡路里合计（`domain/calories.ts` + 单测）；文字做法与缺料（`domain/meal.ts`、`getAlmostReadyCombos`）；临期优先与过期只能损耗（`domain/time.ts`、`rules.md` 第 3 节）；偏爱（`favoriteRepository.ts`、`tests/domain/meal.test.ts`）；损耗（`wasteItem.ts`、E2E 损耗用例）；记录详情（`logs.ts`、`tests/application/fruit.test.ts`）；正餐食材余量 / 候选计数 / 会话不想吃、水果剩余库存、设置上次 seed（`tests/e2e/enhancements.spec.ts`） |
+| 工程与交付 | — | `docs/requirements.md`、`architecture.md`、`layers.md`、`database.md`、`rules.md`、`decisions.md`、`dogfood.md`、`review.md`、`qa.md`、`checklist.md`、`plans/01-功能增强方案.md`；Git 历史 45+ 次提交；`npm run lint` / `typecheck` / `test`（153）/ `test:e2e`（20）；`database/*.sql`；本 README |
 ## 文档索引
 
 - 需求与验收：`docs/requirements.md`、`docs/rules.md`
@@ -210,3 +216,4 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 - 打包目标为 Linux `dir`（`release/linux-unpacked/`），未生成 AppImage / deb 安装包。
 - Electron 二进制与 `.so` 运行库不随仓库提交，换环境时按“Electron 二进制与运行库准备”完成一次准备。
 - 其他已知取舍见 `docs/decisions.md`（如不做登录 / 联网菜谱 / 多批次库存等）与 `docs/review.md` 的遗留风险。
+- 后续增强边界：补货「取消」不写日志、不可撤销；多语言仅翻译界面框架 / 错误码 / 固定模板，菜谱名、物品名、做法步骤等业务内容保持原文；快捷“吃掉 1 份”与导出备份 / 打开数据库目录暂缓（`docs/decisions.md` 1.20、1.21）。

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ShoppingItem } from '@shared/types'
+import { errorText, t } from '@shared/i18n'
 
 export function ShoppingPage({
   showToast,
@@ -21,7 +22,7 @@ export function ShoppingPage({
       setPending(data.pending)
       setDone(data.done)
     } catch {
-      showToast('补货清单加载失败，请稍后再试')
+      showToast(t('shop.loadFail'))
     } finally {
       setLoading(false)
     }
@@ -36,14 +37,19 @@ export function ShoppingPage({
       try {
         const res = await window.mealbox.restockShoppingItem(item.id)
         if (!res.ok) {
-          showToast(res.message)
+          showToast(errorText(res.code, res.message))
           return
         }
-        showToast(`已入库 ${res.data.itemName} +${res.data.quantityAdded}`)
+        showToast(
+          t('shop.restockToast', {
+            name: res.data.itemName,
+            qty: res.data.quantityAdded
+          })
+        )
         onDataChanged()
         await reload()
       } catch {
-        showToast('入库失败，请稍后再试')
+        showToast(t('shop.restockFail'))
       }
     },
     [onDataChanged, reload, showToast]
@@ -51,25 +57,25 @@ export function ShoppingPage({
 
   const cancel = useCallback(
     async (item: ShoppingItem) => {
-      if (!window.confirm(`确定取消这条补货建议（${item.itemName}）吗？`)) return
+      if (!window.confirm(t('shop.cancelConfirm', { name: item.itemName }))) return
       try {
         const res = await window.mealbox.cancelShoppingItem(item.id)
         if (!res.ok) {
-          showToast(res.message)
+          showToast(errorText(res.code, res.message))
           return
         }
-        showToast(`已取消待补货 ${item.itemName}`)
+        showToast(t('shop.cancelToast', { name: item.itemName }))
         onDataChanged()
         await reload()
       } catch {
-        showToast('取消失败，请稍后再试')
+        showToast(t('shop.cancelFail'))
       }
     },
     [onDataChanged, reload, showToast]
   )
 
   const reasonLabel = (reason: ShoppingItem['reason']): string =>
-    reason === 'missing_for_recipe' ? '缺料' : '低库存'
+    reason === 'missing_for_recipe' ? t('shop.reasonMissing') : t('shop.reasonLow')
 
   const list = tab === 'pending' ? pending : done
 
@@ -81,22 +87,22 @@ export function ShoppingPage({
           className={`scene-chip${tab === 'pending' ? ' active' : ''}`}
           onClick={() => setTab('pending')}
         >
-          待补货（{pending.length}）
+          {t('shop.pendingTab', { count: pending.length })}
         </button>
         <button
           type="button"
           className={`scene-chip${tab === 'done' ? ' active' : ''}`}
           onClick={() => setTab('done')}
         >
-          已完成（{done.length}）
+          {t('shop.doneTab', { count: done.length })}
         </button>
       </div>
 
       {loading ? (
-        <p className="placeholder">加载中…</p>
+        <p className="placeholder">{t('shop.loading')}</p>
       ) : list.length === 0 ? (
         <p className="placeholder">
-          {tab === 'pending' ? '没有待补货的物品。' : '还没有已完成的补货记录。'}
+          {tab === 'pending' ? t('shop.emptyPending') : t('shop.emptyDone')}
         </p>
       ) : (
         <ul className="almost-list">
@@ -106,17 +112,21 @@ export function ShoppingPage({
                 {item.icon ?? ''} {item.itemName}
               </span>
               <span className="almost-detail">
-                <span className="missing-tag">建议 {item.suggestedQty} {item.unit ?? ''}</span>
-                <span className="reason-chip">来源：{reasonLabel(item.reason)}</span>
-                {item.status === 'done' && <span className="near-tag">已完成</span>}
+                <span className="missing-tag">
+                  {t('shop.suggested', { qty: item.suggestedQty, unit: item.unit ?? '' })}
+                </span>
+                <span className="reason-chip">
+                  {t('shop.source', { source: reasonLabel(item.reason) })}
+                </span>
+                {item.status === 'done' && <span className="near-tag">{t('shop.doneTag')}</span>}
               </span>
               {item.status === 'pending' && (
                 <span className="row-actions">
                   <button type="button" onClick={() => void restock(item)}>
-                    已买到，入库（+{item.suggestedQty}）
+                    {t('shop.restock', { qty: item.suggestedQty })}
                   </button>
                   <button type="button" onClick={() => void cancel(item)}>
-                    取消
+                    {t('shop.cancel')}
                   </button>
                 </span>
               )}

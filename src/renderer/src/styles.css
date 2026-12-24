@@ -227,7 +227,8 @@ body {
   background: var(--accent-soft);
 }
 
-.skin-picker-toggle {
+.skin-picker-toggle,
+.lang-picker-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -240,7 +241,9 @@ body {
 }
 
 .skin-picker-toggle:hover,
-.skin-picker-toggle[aria-expanded='true'] {
+.skin-picker-toggle[aria-expanded='true'],
+.lang-picker-toggle:hover,
+.lang-picker-toggle[aria-expanded='true'] {
   background: var(--border);
 }
 

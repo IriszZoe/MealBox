@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { StatsRange, StatsView } from '@shared/types'
+import { sceneLabel, t, wasteReasonLabel } from '@shared/i18n'
+import type { Scene, WasteReason } from '@shared/constants'
 
 function formatQty(qty: number): string {
   return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
@@ -26,7 +28,7 @@ export function StatsPage({ refreshToken = 0 }: { refreshToken?: number }): Reac
           setError(null)
         }
       } catch {
-        if (!cancelled) setError('统计数据加载失败，请稍后再试')
+        if (!cancelled) setError(t('stats.loadFail'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -48,7 +50,7 @@ export function StatsPage({ refreshToken = 0 }: { refreshToken?: number }): Reac
 
   return (
     <div className="stats-page">
-      <div className="scene-row" role="group" aria-label="统计时间范围">
+      <div className="scene-row" role="group" aria-label={t('stats.rangeGroup')}>
         {([7, 30] as const).map((value) => (
           <button
             key={value}
@@ -56,7 +58,7 @@ export function StatsPage({ refreshToken = 0 }: { refreshToken?: number }): Reac
             className={`scene-chip${days === value ? ' active' : ''}`}
             onClick={() => setDays(value)}
           >
-            近 {value} 天
+            {t('stats.range', { days: value })}
           </button>
         ))}
       </div>
@@ -64,41 +66,41 @@ export function StatsPage({ refreshToken = 0 }: { refreshToken?: number }): Reac
       {error !== null && <p className="hint-bar error">{error}</p>}
 
       {loading && stats === null ? (
-        <p className="placeholder">加载中…</p>
+        <p className="placeholder">{t('stats.loading')}</p>
       ) : stats !== null ? (
         <>
-          <section className="stats-grid" aria-label="统计概览">
+          <section className="stats-grid" aria-label={t('stats.overview')}>
             <div className="stat-card">
               <span className="stat-value">{stats.overview.mealCount}</span>
-              <span className="stat-label">正餐</span>
+              <span className="stat-label">{t('stats.meal')}</span>
             </div>
             <div className="stat-card">
               <span className="stat-value">{stats.overview.snackCount}</span>
-              <span className="stat-label">餐后彩蛋</span>
+              <span className="stat-label">{t('stats.snack')}</span>
             </div>
             <div className="stat-card">
               <span className="stat-value">{stats.overview.fruitCount}</span>
-              <span className="stat-label">水果</span>
+              <span className="stat-label">{t('stats.fruit')}</span>
             </div>
             <div className="stat-card">
               <span className="stat-value">{stats.overview.wasteCount}</span>
-              <span className="stat-label">损耗</span>
+              <span className="stat-label">{t('stats.waste')}</span>
             </div>
             <div className="stat-card">
               <span className="stat-value">{stats.overview.restockCount}</span>
-              <span className="stat-label">补货入库</span>
+              <span className="stat-label">{t('stats.restock')}</span>
             </div>
             <div className="stat-card">
               <span className="stat-value">{stats.overview.dailyAverageCalories}</span>
-              <span className="stat-label">日均卡路里 kcal</span>
+              <span className="stat-label">{t('stats.avgCalories')}</span>
             </div>
           </section>
 
           <div className="stats-columns">
-            <section className="page-card stats-card" aria-label="最常做的菜">
-              <h3>最常做的菜 Top 5</h3>
+            <section className="page-card stats-card" aria-label={t('stats.topCombosAria')}>
+              <h3>{t('stats.topCombos')}</h3>
               {stats.topCombos.length === 0 ? (
-                <p className="placeholder">该时间范围内还没有正餐记录。</p>
+                <p className="placeholder">{t('stats.noMeals')}</p>
               ) : (
                 <ol className="stats-rank-list">
                   {stats.topCombos.map((item) => (
@@ -111,10 +113,10 @@ export function StatsPage({ refreshToken = 0 }: { refreshToken?: number }): Reac
               )}
             </section>
 
-            <section className="page-card stats-card" aria-label="消耗最多的食材">
-              <h3>消耗最多的食材 Top 5</h3>
+            <section className="page-card stats-card" aria-label={t('stats.topItemsAria')}>
+              <h3>{t('stats.topItems')}</h3>
               {stats.topConsumedItems.length === 0 ? (
-                <p className="placeholder">该时间范围内还没有消耗记录。</p>
+                <p className="placeholder">{t('stats.noConsumed')}</p>
               ) : (
                 <ol className="stats-rank-list">
                   {stats.topConsumedItems.map((item) => (
@@ -129,58 +131,69 @@ export function StatsPage({ refreshToken = 0 }: { refreshToken?: number }): Reac
           </div>
 
           <div className="stats-columns">
-            <section className="page-card stats-card" aria-label="损耗与场景">
-              <h3>损耗</h3>
+            <section className="page-card stats-card" aria-label={t('stats.wasteSection')}>
+              <h3>{t('stats.waste')}</h3>
               {stats.waste.count === 0 ? (
-                <p className="placeholder">该时间范围内没有损耗记录。</p>
+                <p className="placeholder">{t('stats.noWaste')}</p>
               ) : (
                 <>
                   <p className="placeholder">
-                    损耗 {stats.waste.count} 次，总量 {formatQty(stats.waste.quantity)}
+                    {t('stats.wasteLine', {
+                      count: stats.waste.count,
+                      qty: formatQty(stats.waste.quantity)
+                    })}
                   </p>
                   <div className="reason-chips">
                     {stats.waste.reasons.map((item) => (
                       <span key={item.reason} className="reason-chip">
-                        {item.reason} ×{item.count}
+                        {item.reason === '坏掉' ||
+                        item.reason === '过期' ||
+                        item.reason === '其他'
+                          ? wasteReasonLabel(item.reason as WasteReason)
+                          : item.reason}{' '}
+                        ×{item.count}
                       </span>
                     ))}
                   </div>
                 </>
               )}
-              <h3>场景分布</h3>
+              <h3>{t('stats.scenes')}</h3>
               {stats.scenes.length === 0 ? (
-                <p className="placeholder">还没有带场景的正餐记录。</p>
+                <p className="placeholder">{t('stats.noScenes')}</p>
               ) : (
                 <div className="reason-chips">
                   {stats.scenes.map((item) => (
                     <span key={item.scene} className="reason-chip">
-                      {item.scene} ×{item.count}
+                      {sceneLabel(item.scene as Scene)} ×{item.count}
                     </span>
                   ))}
                 </div>
               )}
             </section>
 
-            <section className="page-card stats-card" aria-label="每日卡路里趋势">
-              <h3>每日卡路里（最近 {stats.days} 天）</h3>
+            <section className="page-card stats-card" aria-label={t('stats.dailySection')}>
+              <h3>{t('stats.dailyTitle', { days: stats.days })}</h3>
               <svg
                 className="stats-chart"
                 role="img"
-                aria-label="每日卡路里折线图"
+                aria-label={t('stats.chartAria')}
                 viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
               >
                 <polyline className="stats-line" points={linePoints} />
                 {coords.map((point) => (
                   <circle key={point.date} className="stats-dot" cx={point.x} cy={point.y} r="2.5">
                     <title>
-                      {point.date}：{formatQty(point.calories)} kcal
+                      {point.date}: {formatQty(point.calories)} kcal
                     </title>
                   </circle>
                 ))}
               </svg>
               <p className="placeholder">
-                合计 {formatQty(stats.overview.totalCalories)} kcal，日均{' '}
-                {stats.overview.dailyAverageCalories} kcal（按 {stats.days} 天平均）
+                {t('stats.totalLine', {
+                  total: formatQty(stats.overview.totalCalories),
+                  avg: stats.overview.dailyAverageCalories,
+                  days: stats.days
+                })}
               </p>
             </section>
           </div>

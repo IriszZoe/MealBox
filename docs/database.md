@@ -113,7 +113,7 @@
 | key | TEXT | PK | 设置键 |
 | value | TEXT |  | 设置值 |
 
-至少支持键：`skin`（暖阳厨房 / 清新餐桌 / 深夜食堂）、`fixed_seed`（固定随机种子，可空）、`last_scene`（上次场景）。
+至少支持键：`skin`（暖阳厨房 / 清新餐桌 / 深夜食堂）、`fixed_seed`（固定随机种子，可空）、`last_scene`（上次场景）、`lang`（界面语言 `zh` / `en`，缺省 `zh`）。
 
 ### 2.8 favorite_items（偏爱表）
 

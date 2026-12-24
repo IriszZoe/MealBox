@@ -1,4 +1,4 @@
-import type { ComboType, ItemCategory, OpType, Scene, SkinId, WasteReason } from './constants'
+import type { ComboType, ItemCategory, Lang, OpType, Scene, SkinId, WasteReason } from './constants'
 
 export interface AppInfo {
   name: string
@@ -8,6 +8,7 @@ export interface AppInfo {
   skin: SkinId
   /** 最近一条正餐日志记录的抽取 seed（无则 null），方便设置页复现 */
   lastSeed: string | null
+  lang: Lang
 }
 
 export interface Item {
@@ -73,6 +74,7 @@ export interface Settings {
   skin: SkinId
   fixedSeed: string
   lastScene: Scene
+  lang: Lang
 }
 
 /** 正餐 / 彩蛋推荐卡的所需食材与做后余量 */
@@ -378,4 +380,5 @@ export interface StatsView {
 export interface UpdateSettingsInput {
   skin?: SkinId
   fixedSeed?: string
+  lang?: Lang
 }

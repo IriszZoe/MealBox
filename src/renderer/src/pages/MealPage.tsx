@@ -5,6 +5,7 @@ import type {
   RecommendMealResponse,
   RecommendSnackResponse
 } from '@shared/types'
+import { errorText, localizeReason, sceneLabel, t } from '@shared/i18n'
 
 function formatQty(qty: number): string {
   return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
@@ -54,7 +55,7 @@ export function MealPage({
       setResponse(data)
       setShownIds(shown)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '推荐失败，请稍后再试')
+      setError(err instanceof Error ? err.message : t('error.GENERIC'))
     } finally {
       setLoading(false)
     }
@@ -108,10 +109,10 @@ export function MealPage({
         scene
       })
       if (!res.ok) {
-        showToast(res.message)
+        showToast(errorText(res.code, res.message))
         return
       }
-      showToast('已扣库存')
+      showToast(t('meal.confirmedToast'))
       setEggStage('ask')
       setSnack(null)
       setSnackShownIds([])
@@ -122,7 +123,7 @@ export function MealPage({
         shownIds
       )
     } catch {
-      showToast('确认做菜失败，请稍后再试')
+      showToast(t('meal.confirmFail'))
     } finally {
       setConfirming(false)
     }
@@ -136,7 +137,7 @@ export function MealPage({
       // 与正餐一致：只展示第一条，不预先标记整批为已展示
       setSnackShownIds([])
     } catch {
-      showToast('彩蛋抽取失败，请稍后再试')
+      showToast(t('meal.eggDrawFail'))
       setEggStage('hidden')
     }
   }, [showToast])
@@ -151,7 +152,7 @@ export function MealPage({
       setSnack(data)
       setSnackShownIds([...snackShownIds, snackRec.comboId])
     } catch {
-      showToast('彩蛋抽取失败，请稍后再试')
+      showToast(t('meal.eggDrawFail'))
     }
   }, [showToast, snack, snackShownIds])
 
@@ -168,14 +169,14 @@ export function MealPage({
     try {
       const res = await window.mealbox.confirmSnack({ comboId: snackRec.comboId, seed: snack.seed })
       if (!res.ok) {
-        showToast(res.message)
+        showToast(errorText(res.code, res.message))
         return
       }
-      showToast('已扣库存，享受你的彩蛋吧')
+      showToast(t('meal.eggConfirmedToast'))
       onDataChanged()
       closeEgg()
     } catch {
-      showToast('确认吃掉失败，请稍后再试')
+      showToast(t('meal.eggFail'))
     } finally {
       setConfirmingSnack(false)
     }
@@ -188,18 +189,18 @@ export function MealPage({
       try {
         const res = await window.mealbox.addMissingToShopping(comboId)
         if (!res.ok) {
-          showToast(res.message)
+          showToast(errorText(res.code, res.message))
           return
         }
         showToast(
           res.data.added.length > 0
-            ? `已加入补货清单（${res.data.added.length} 项）`
-            : '这道菜现在不缺料了'
+            ? t('meal.addedToast', { count: res.data.added.length })
+            : t('meal.nothingMissing')
         )
         onDataChanged()
         await refreshPendingItems()
       } catch {
-        showToast('加入补货清单失败，请稍后再试')
+        showToast(t('meal.addMissingFail'))
       } finally {
         setAddingId(null)
       }
@@ -209,7 +210,7 @@ export function MealPage({
 
   return (
     <div className="meal-page">
-      <div className="scene-row" role="group" aria-label="场景选择">
+      <div className="scene-row" role="group" aria-label={t('meal.sceneGroup')}>
         {SCENES.map((item) => (
           <button
             key={item}
@@ -217,49 +218,49 @@ export function MealPage({
             className={`scene-chip${scene === item ? ' active' : ''}`}
             onClick={() => selectScene(item)}
           >
-            {item}
+            {sceneLabel(item)}
           </button>
         ))}
         <button type="button" className="primary-button" disabled={loading} onClick={start}>
-          {loading ? '抽取中…' : '今天吃什么'}
+          {loading ? t('meal.picking') : t('meal.pick')}
         </button>
       </div>
 
-      {error !== null && <p className="hint-bar error">推荐失败：{error}</p>}
+      {error !== null && <p className="hint-bar error">{t('meal.error', { error })}</p>}
 
       {result?.repeatFallback === true && (
-        <p className="hint-bar warn">本周菜谱基本吃过了，这次可能重复。</p>
+        <p className="hint-bar warn">{t('meal.repeatFallback')}</p>
       )}
-      {result?.refreshExhausted === true && <p className="hint-bar warn">候选都展示完了，换一批没有新菜啦。</p>}
+      {result?.refreshExhausted === true && <p className="hint-bar warn">{t('meal.exhausted')}</p>}
 
       {response === null && !loading && (
-        <p className="placeholder">选一个场景，点“今天吃什么”，开一盒就知道。</p>
+        <p className="placeholder">{t('meal.placeholder')}</p>
       )}
 
       {response !== null && current === null && result?.refreshExhausted !== true && (
         <p className="placeholder">
-          {almostReady.length > 0
-            ? '当前库存还没有能直接做的菜谱，看看下面的“差一点能做”。'
-            : '库存里还没有可用的食材，先去库存管理录入一些吧。'}
+          {almostReady.length > 0 ? t('meal.noCookableWithAlmost') : t('meal.noCookable')}
         </p>
       )}
 
       {current !== null && (
-        <section className="recommend-card" aria-label="推荐卡">
+        <section className="recommend-card" aria-label={t('meal.recommendCard')}>
           <div className="recommend-head">
             <h3 className="recommend-name">{current.name}</h3>
-            <span className="calorie-badge">约 {current.calories} kcal</span>
+            <span className="calorie-badge">
+              {t('meal.calories', { calories: current.calories })}
+            </span>
           </div>
           <div className="reason-chips">
             {current.reason.map((reason) => (
               <span key={reason} className="reason-chip">
-                {reason}
+                {localizeReason(reason)}
               </span>
             ))}
           </div>
           {current.ingredients.length > 0 && (
             <details className="steps">
-              <summary>所需食材与做后余量</summary>
+              <summary>{t('meal.ingredients')}</summary>
               <ul className="ingredient-list">
                 {current.ingredients.map((item) => (
                   <li key={item.itemId}>
@@ -267,12 +268,18 @@ export function MealPage({
                       {item.name} × {formatQty(item.requiredQty)}
                     </span>
                     <span className="placeholder">
-                      现有 {formatQty(item.currentQty)}
-                      {item.unit ?? ''} → 做后余 {formatQty(item.afterQty)}
-                      {item.unit ?? ''}
+                      {t('meal.ingredientLine', {
+                        current: formatQty(item.currentQty),
+                        unit: item.unit ?? '',
+                        after: formatQty(item.afterQty)
+                      })}
                     </span>
-                    {item.expiryStatus === 'today' && <span className="today-tag">今天到期</span>}
-                    {item.expiryStatus === 'near' && <span className="near-tag">临期</span>}
+                    {item.expiryStatus === 'today' && (
+                      <span className="today-tag">{t('meal.todayTag')}</span>
+                    )}
+                    {item.expiryStatus === 'near' && (
+                      <span className="near-tag">{t('meal.nearTag')}</span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -280,16 +287,16 @@ export function MealPage({
           )}
           {current.stepsText !== null && (
             <details className="steps">
-              <summary>查看做法</summary>
+              <summary>{t('meal.steps')}</summary>
               <pre>{current.stepsText}</pre>
             </details>
           )}
           <div className="recommend-actions">
             <button type="button" onClick={refresh} disabled={loading}>
-              换一批
+              {t('meal.refresh')}
             </button>
             <button type="button" onClick={dislike} disabled={loading}>
-              今天不想吃
+              {t('meal.dislike')}
             </button>
             <button
               type="button"
@@ -297,38 +304,40 @@ export function MealPage({
               disabled={loading || confirming}
               onClick={() => void confirm()}
             >
-              {confirming ? '确认中…' : '确认做菜'}
+              {confirming ? t('meal.confirming') : t('meal.confirm')}
             </button>
           </div>
           <p className="placeholder">
-            已看 {shownIds.length + 1} 道，换一批还可看{' '}
-            {Math.max(0, (result?.remainingCount ?? 0) - 1)} 道。
+            {t('meal.seenCount', {
+              viewed: shownIds.length + 1,
+              remaining: Math.max(0, (result?.remainingCount ?? 0) - 1)
+            })}
           </p>
         </section>
       )}
 
       {eggStage === 'ask' && (
-        <section className="egg-card" aria-label="餐后彩蛋">
-          <span>要不要来个餐后彩蛋？</span>
+        <section className="egg-card" aria-label={t('meal.eggTitle')}>
+          <span>{t('meal.eggAsk')}</span>
           <div className="egg-actions">
             <button type="button" className="primary-button" onClick={() => void openEgg()}>
-              来一个
+              {t('meal.eggYes')}
             </button>
             <button type="button" onClick={closeEgg}>
-              不用了
+              {t('meal.eggNo')}
             </button>
           </div>
         </section>
       )}
 
       {eggStage === 'shown' && (
-        <section className="egg-card" aria-label="彩蛋推荐">
-          <h3>餐后彩蛋</h3>
+        <section className="egg-card" aria-label={t('meal.eggCard')}>
+          <h3>{t('meal.eggTitle')}</h3>
           {snack === null ? (
-            <p className="placeholder">抽取中…</p>
+            <p className="placeholder">{t('meal.eggDrawing')}</p>
           ) : snack.recommendations.length === 0 ? (
             <p className="placeholder">
-              {snack.refreshExhausted ? '彩蛋都换完啦。' : '当前零食 / 水果库存还没有能凑成的彩蛋组合。'}
+              {snack.refreshExhausted ? t('meal.eggExhausted') : t('meal.eggEmpty')}
             </p>
           ) : (
             <>
@@ -337,14 +346,16 @@ export function MealPage({
                 return (
                   <div className="recommend-head">
                     <h3 className="recommend-name">{snackRec.name}</h3>
-                    <span className="calorie-badge">约 {snackRec.calories} kcal</span>
+                    <span className="calorie-badge">
+                      {t('meal.calories', { calories: snackRec.calories })}
+                    </span>
                   </div>
                 )
               })()}
               <div className="reason-chips">
                 {snack.recommendations[0].reason.map((reason) => (
                   <span key={reason} className="reason-chip">
-                    {reason}
+                    {localizeReason(reason)}
                   </span>
                 ))}
               </div>
@@ -355,20 +366,24 @@ export function MealPage({
                   disabled={confirmingSnack}
                   onClick={() => void confirmSnackItem()}
                 >
-                  {confirmingSnack ? '确认中…' : '确认吃掉'}
+                  {confirmingSnack ? t('meal.confirming') : t('meal.eggConfirm')}
                 </button>
-                <button type="button" onClick={() => void refreshSnack()}>换一批</button>
-                <button type="button" onClick={closeEgg}>关闭</button>
+                <button type="button" onClick={() => void refreshSnack()}>
+                  {t('meal.refresh')}
+                </button>
+                <button type="button" onClick={closeEgg}>
+                  {t('meal.eggClose')}
+                </button>
               </div>
             </>
           )}
         </section>
       )}
 
-      <section className="almost-section" aria-label="差一点能做">
-        <h3>差一点能做</h3>
+      <section className="almost-section" aria-label={t('meal.almostTitle')}>
+        <h3>{t('meal.almostTitle')}</h3>
         {almostReady.length === 0 ? (
-          <p className="placeholder">所有菜谱的食材都齐了，直接抽正餐吧。</p>
+          <p className="placeholder">{t('meal.almostEmpty')}</p>
         ) : (
           <ul className="almost-list">
             {almostReady.map((entry) => {
@@ -381,25 +396,28 @@ export function MealPage({
                   <span className="almost-detail">
                     {entry.missing.map((item) => (
                       <span key={item.itemId} className="missing-tag">
-                        缺 {item.itemName} × {formatQty(item.missingQty)}
+                        {t('meal.missingItem', {
+                          name: item.itemName,
+                          qty: formatQty(item.missingQty)
+                        })}
                       </span>
                     ))}
                     {entry.expired.map((item) => (
                       <span key={item.itemId} className="expired-tag">
-                        {item.itemName}已过期，请损耗
+                        {t('meal.expiredItem', { name: item.itemName })}
                       </span>
                     ))}
                   </span>
                   {entry.missing.length > 0 &&
                     (allInShopping ? (
-                      <span className="reason-chip">已在补货清单</span>
+                      <span className="reason-chip">{t('meal.inShopping')}</span>
                     ) : (
                       <button
                         type="button"
                         disabled={addingId !== null}
                         onClick={() => void addMissingToShopping(entry.comboId)}
                       >
-                        {addingId === entry.comboId ? '加入中…' : '加入补货清单'}
+                        {addingId === entry.comboId ? t('meal.adding') : t('meal.addMissing')}
                       </button>
                     ))}
                 </li>

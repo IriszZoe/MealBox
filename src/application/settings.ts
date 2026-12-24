@@ -1,5 +1,5 @@
-import { SCENES, SKINS } from '@shared/constants'
-import type { Scene, SkinId } from '@shared/constants'
+import { LANGS, SCENES, SKINS } from '@shared/constants'
+import type { Lang, Scene, SkinId } from '@shared/constants'
 import type { Settings } from '@shared/types'
 import { normalizeSeed } from '@domain/random'
 import type { SettingsRepository } from './repositories'
@@ -7,7 +7,8 @@ import type { SettingsRepository } from './repositories'
 export const DEFAULT_SETTINGS: Settings = {
   skin: 'warm_sun',
   fixedSeed: '',
-  lastScene: '随便'
+  lastScene: '随便',
+  lang: 'zh'
 }
 
 /**
@@ -27,5 +28,10 @@ export function getSettings(settings: SettingsRepository): Settings {
     ? (rawScene as Scene)
     : DEFAULT_SETTINGS.lastScene
 
-  return { skin, fixedSeed, lastScene }
+  const rawLang = settings.get('lang')
+  const lang: Lang = LANGS.includes(rawLang as Lang)
+    ? (rawLang as Lang)
+    : DEFAULT_SETTINGS.lang
+
+  return { skin, fixedSeed, lastScene, lang }
 }

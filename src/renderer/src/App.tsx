@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { APP_NAME, APP_SLOGAN, SKINS, type SkinId } from '@shared/constants'
+import { LANGS, SKINS, type Lang, type SkinId } from '@shared/constants'
 import type { AlertsView, AppInfo, UndoPreview } from '@shared/types'
 import { MealPage } from './pages/MealPage'
 import { FruitPage } from './pages/FruitPage'
@@ -8,22 +8,33 @@ import { ShoppingPage } from './pages/ShoppingPage'
 import { LogsPage } from './pages/LogsPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { StatsPage } from './pages/StatsPage'
+import {
+  errorText,
+  langLabel,
+  localizeLogSummary,
+  setCurrentLang,
+  skinLabel,
+  t,
+  translate,
+  type TranslationKey
+} from '@shared/i18n'
 
 type PageId = 'meal' | 'fruit' | 'inventory' | 'shopping' | 'logs' | 'stats' | 'settings'
 
-const NAV_ITEMS: { id: PageId; label: string; icon: string }[] = [
-  { id: 'meal', label: '正餐盲盒', icon: '🍱' },
-  { id: 'fruit', label: '水果盲盒', icon: '🍎' },
-  { id: 'inventory', label: '库存管理', icon: '🧺' },
-  { id: 'shopping', label: '补货清单', icon: '🛒' },
-  { id: 'logs', label: '操作记录', icon: '📜' },
-  { id: 'stats', label: '统计', icon: '📊' },
-  { id: 'settings', label: '设置', icon: '⚙️' }
+const NAV_ITEMS: { id: PageId; labelKey: TranslationKey; icon: string }[] = [
+  { id: 'meal', labelKey: 'nav.meal', icon: '🍱' },
+  { id: 'fruit', labelKey: 'nav.fruit', icon: '🍎' },
+  { id: 'inventory', labelKey: 'nav.inventory', icon: '🧺' },
+  { id: 'shopping', labelKey: 'nav.shopping', icon: '🛒' },
+  { id: 'logs', labelKey: 'nav.logs', icon: '📜' },
+  { id: 'stats', labelKey: 'nav.stats', icon: '📊' },
+  { id: 'settings', labelKey: 'nav.settings', icon: '⚙️' }
 ]
 
 function App(): React.JSX.Element {
   const [page, setPage] = useState<PageId>('meal')
   const [skin, setSkin] = useState<SkinId>('warm_sun')
+  const [lang, setLang] = useState<Lang>('zh')
   // 名称 / slogan 以 getAppInfo() 为唯一数据源；constants 仅作 IPC 失败时的兜底展示
   const [info, setInfo] = useState<AppInfo | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -41,8 +52,10 @@ function App(): React.JSX.Element {
   /** 顶栏撤销成功后递增，通知当前打开的库存 / 补货 / 记录页刷新（需求 5.5） */
   const [dataVersion, setDataVersion] = useState(0)
   const [skinMenuOpen, setSkinMenuOpen] = useState(false)
+  const [langMenuOpen, setLangMenuOpen] = useState(false)
   const toastTimer = useRef<number | null>(null)
   const skinPickerRef = useRef<HTMLDivElement | null>(null)
+  const langPickerRef = useRef<HTMLDivElement | null>(null)
 
   const showToast = useCallback((message: string) => {
     setToast(message)
@@ -82,10 +95,10 @@ function App(): React.JSX.Element {
     setUndoing(true)
     try {
       const res = await window.mealbox.undoLast()
-      showToast(res.ok ? '已撤销最近一次操作，库存已恢复' : res.message)
+      showToast(res.ok ? t('toast.undoOk') : errorText(res.code, res.message))
       if (res.ok) setDataVersion((value) => value + 1)
     } catch {
-      showToast('撤销失败，请稍后再试')
+      showToast(t('toast.undoFail'))
     } finally {
       setUndoing(false)
       void refreshUndoPreview()
@@ -98,27 +111,56 @@ function App(): React.JSX.Element {
       try {
         const res = await window.mealbox.updateSettings({ skin: id })
         if (!res.ok) {
-          showToast(res.message)
+          showToast(errorText(res.code, res.message))
           return
         }
         setSkin(id)
-        showToast(`皮肤已切换为${SKINS.find((item) => item.id === id)?.name ?? id}`)
+        showToast(t('toast.skinSwitched', { name: skinLabel(id) }))
       } catch {
-        showToast('皮肤切换失败，请稍后再试')
+        showToast(t('toast.skinFail'))
       }
     },
     [showToast]
   )
 
+  const applyLang = useCallback((next: Lang) => {
+    setLang(next)
+    setCurrentLang(next)
+  }, [])
+
+  const switchLang = useCallback(
+    async (next: Lang) => {
+      try {
+        const res = await window.mealbox.updateSettings({ lang: next })
+        if (!res.ok) {
+          showToast(errorText(res.code, res.message))
+          return
+        }
+        applyLang(next)
+        showToast(translate(next, 'toast.langSwitched'))
+      } catch {
+        showToast(translate(next, 'toast.langFail'))
+      }
+    },
+    [applyLang, showToast]
+  )
+
   useEffect(() => {
-    if (!skinMenuOpen) return
+    if (!skinMenuOpen && !langMenuOpen) return
     const onPointerDown = (event: MouseEvent): void => {
-      if (skinPickerRef.current && !skinPickerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node
+      if (skinPickerRef.current && !skinPickerRef.current.contains(target)) {
         setSkinMenuOpen(false)
+      }
+      if (langPickerRef.current && !langPickerRef.current.contains(target)) {
+        setLangMenuOpen(false)
       }
     }
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setSkinMenuOpen(false)
+      if (event.key === 'Escape') {
+        setSkinMenuOpen(false)
+        setLangMenuOpen(false)
+      }
     }
     window.addEventListener('mousedown', onPointerDown)
     window.addEventListener('keydown', onKeyDown)
@@ -126,7 +168,7 @@ function App(): React.JSX.Element {
       window.removeEventListener('mousedown', onPointerDown)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [skinMenuOpen])
+  }, [langMenuOpen, skinMenuOpen])
 
   useEffect(() => {
     let cancelled = false
@@ -136,6 +178,7 @@ function App(): React.JSX.Element {
         if (!cancelled) {
           setInfo(data)
           setSkin(data.skin)
+          setLang(data.lang)
         }
       })
       .catch(() => {
@@ -187,18 +230,20 @@ function App(): React.JSX.Element {
     void window.mealbox.closeWindow()
   }, [])
 
-  const skinName = SKINS.find((item) => item.id === skin)?.name ?? '暖阳厨房'
+  setCurrentLang(lang)
+  const skinName = skinLabel(skin)
+  const maximizeLabel = maximized ? t('window.restore') : t('window.maximize')
 
   return (
     <div className="app" data-skin={skin} data-window-active={windowActive}>
       <div className="window-bar" onDoubleClick={() => void toggleMaximizeWindow()}>
-        <span className="window-title">{APP_NAME}（MealBox）</span>
+        <span className="window-title">{t('app.windowTitle')}</span>
         <div className="window-controls">
           <button
             type="button"
             className="window-control"
-            aria-label="最小化"
-            title="最小化"
+            aria-label={t('window.minimize')}
+            title={t('window.minimize')}
             onClick={minimizeWindow}
           >
             <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
@@ -208,8 +253,8 @@ function App(): React.JSX.Element {
           <button
             type="button"
             className="window-control"
-            aria-label={maximized ? '还原' : '最大化'}
-            title={maximized ? '还原' : '最大化'}
+            aria-label={maximizeLabel}
+            title={maximizeLabel}
             onClick={() => void toggleMaximizeWindow()}
           >
             {maximized ? (
@@ -242,8 +287,8 @@ function App(): React.JSX.Element {
           <button
             type="button"
             className="window-control window-control-close"
-            aria-label="关闭"
-            title="关闭"
+            aria-label={t('window.close')}
+            title={t('window.close')}
             onClick={closeWindow}
           >
             <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
@@ -256,7 +301,7 @@ function App(): React.JSX.Element {
         <aside className="sidebar">
           <div className="brand">
             <span className="brand-logo">🍽️</span>
-            <span className="brand-name">{APP_NAME}</span>
+            <span className="brand-name">{t('app.name')}</span>
           </div>
           <nav className="nav">
             {NAV_ITEMS.map((item) => (
@@ -267,7 +312,7 @@ function App(): React.JSX.Element {
                 onClick={() => setPage(item.id)}
               >
                 <span className="nav-icon">{item.icon}</span>
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
               </button>
             ))}
           </nav>
@@ -276,8 +321,8 @@ function App(): React.JSX.Element {
         <div className="main">
           <header className="topbar">
             <div className="topbar-title">
-              <h1>{info?.name ?? APP_NAME}</h1>
-              <p>{info?.slogan ?? APP_SLOGAN}</p>
+              <h1>{lang === 'zh' ? (info?.name ?? t('app.name')) : t('app.name')}</h1>
+              <p>{lang === 'zh' ? (info?.slogan ?? t('app.slogan')) : t('app.slogan')}</p>
             </div>
             <div className="topbar-actions">
               <button
@@ -285,13 +330,18 @@ function App(): React.JSX.Element {
                 className={`alert-badge${alerts.total > 0 ? ' has-alerts' : ''}`}
                 aria-label={
                   alerts.total > 0
-                    ? `临期与补货提醒：${alerts.total} 项，点击查看库存`
-                    : '暂无临期或补货提醒'
+                    ? t('topbar.alertsAria', { total: alerts.total })
+                    : t('topbar.alertsNone')
                 }
                 title={
                   alerts.total > 0
-                    ? `已过期 ${alerts.expired.length} · 今天到期 ${alerts.today.length} · 临期 ${alerts.nearExpiry.length} · 低库存 ${alerts.lowStock.length}`
-                    : '暂无临期或补货提醒'
+                    ? t('topbar.alertsTitle', {
+                        expired: alerts.expired.length,
+                        today: alerts.today.length,
+                        near: alerts.nearExpiry.length,
+                        low: alerts.lowStock.length
+                      })
+                    : t('topbar.alertsNone')
                 }
                 onClick={() => setPage('inventory')}
               >
@@ -304,16 +354,16 @@ function App(): React.JSX.Element {
                   className="skin-badge skin-picker-toggle"
                   aria-haspopup="menu"
                   aria-expanded={skinMenuOpen}
-                  title="切换皮肤"
+                  title={t('topbar.switchSkin')}
                   onClick={() => setSkinMenuOpen((open) => !open)}
                 >
-                  皮肤：{skinName}
+                  {t('topbar.skin', { name: skinName })}
                   <span className="skin-caret" aria-hidden="true">
                     ▾
                   </span>
                 </button>
                 {skinMenuOpen && (
-                  <div className="skin-menu" role="menu" aria-label="切换皮肤">
+                  <div className="skin-menu" role="menu" aria-label={t('topbar.switchSkin')}>
                     {SKINS.map((item) => (
                       <button
                         key={item.id}
@@ -326,7 +376,41 @@ function App(): React.JSX.Element {
                           if (item.id !== skin) void switchSkin(item.id)
                         }}
                       >
-                        {item.name}
+                        {skinLabel(item.id)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="skin-picker" ref={langPickerRef}>
+                <button
+                  type="button"
+                  className="skin-badge lang-picker-toggle"
+                  aria-haspopup="menu"
+                  aria-expanded={langMenuOpen}
+                  title={t('lang.switch')}
+                  onClick={() => setLangMenuOpen((open) => !open)}
+                >
+                  {t('lang.label', { name: langLabel(lang) })}
+                  <span className="skin-caret" aria-hidden="true">
+                    ▾
+                  </span>
+                </button>
+                {langMenuOpen && (
+                  <div className="skin-menu" role="menu" aria-label={t('lang.switch')}>
+                    {LANGS.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={item === lang}
+                        className={item === lang ? 'active' : ''}
+                        onClick={() => {
+                          setLangMenuOpen(false)
+                          if (item !== lang) void switchLang(item)
+                        }}
+                      >
+                        {langLabel(item)}
                       </button>
                     ))}
                   </div>
@@ -335,13 +419,19 @@ function App(): React.JSX.Element {
               <button
                 type="button"
                 className="undo-button"
-                aria-label="撤销最近一次"
+                aria-label={t('topbar.undo')}
                 disabled={undoing || undoPreview === null}
-                title={undoPreview !== null ? `撤销：${undoPreview.summary}` : '没有可撤销的操作'}
+                title={
+                  undoPreview !== null
+                    ? t('topbar.undoTitle', { summary: localizeLogSummary(undoPreview.summary) })
+                    : t('topbar.noUndo')
+                }
                 onClick={() => void undoLast()}
               >
-                <span>{undoing ? '撤销中…' : '撤销最近一次'}</span>
-                {undoPreview !== null && <span className="undo-sub">{undoPreview.summary}</span>}
+                <span>{undoing ? t('topbar.undoing') : t('topbar.undo')}</span>
+                {undoPreview !== null && (
+                  <span className="undo-sub">{localizeLogSummary(undoPreview.summary)}</span>
+                )}
               </button>
             </div>
           </header>
@@ -376,6 +466,7 @@ function App(): React.JSX.Element {
               showToast={showToast}
               onDataChanged={handleDataChanged}
               onSkinChanged={setSkin}
+              onLangChanged={applyLang}
               skin={skin}
             />
           )}

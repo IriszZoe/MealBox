@@ -12,9 +12,9 @@
 
 不做登录 / 权限 / 多用户、联网菜谱、营养追踪与每日目标、支付 / 扫码 / 通知、自动三餐规划、无限撤销栈 UI、讨厌食物黑名单 / 权重滑块、多批次库存、菜谱 JSON 导入。理由与取舍见 `docs/decisions.md` 1.7：保持“本地单机、规则透明、今天吃什么”的范围。
 
-**Q3：功能折算为什么是 6 分？**
+**Q3：功能折算为什么是 10 分？**
 
-保守口径：核心 2（正餐盲盒完整闭环）+ 延伸 4（餐后彩蛋 1、水果盲盒 1、操作记录与撤销 1、餐桌皮肤 1）。临期优先属于内容完整性，不单独折算；宽口径按 7 分算的说明见 `docs/requirements.md` 第 3 节与 `docs/decisions.md` 1.8。
+当前口径：核心 2×2（正餐盲盒完整闭环 2、统计报表 2）+ 延伸 6×1（餐后彩蛋、水果盲盒、操作记录与撤销、餐桌皮肤、自动提醒、中英文界面切换），合计 10 分。初稿曾按保守口径 6 分计（`docs/decisions.md` 1.8）；后续增强新增统计报表、自动提醒、i18n（`plans/01-功能增强方案.md`），`docs/requirements.md` 第 3 节已同步。临期优先仍属于内容完整性，不单独折算。
 
 ## 二、运行与环境
 
@@ -102,8 +102,8 @@ AI 在 Web / TS 生态生成质量高；Playwright 原生支持 Electron E2E；V
 
 **Q23：自动化测试怎么分布？各有多少条？**
 
-- Vitest（`tests/domain`、`tests/application`、`tests/infrastructure`）：15 个文件 134 条用例，覆盖推荐 / 抽取 / 卡路里 / 临期 / 撤销 payload 纯函数，事务与仓储（临时 SQLite），推荐 / 消耗 / 彩蛋 / 水果 / 损耗 / 设置 / 补货用例，以及皮肤底色与 CSS 一致性、撤销冲突、补货状态恢复等边界校验。
-- Playwright Electron E2E（`tests/e2e`）：16 条。`smoke.spec.ts` 14 条覆盖启动、正餐推荐 / 换一批 / 确认 + 彩蛋 + 撤销、水果抽取 / 确认 / 损耗、库存损耗与新增编辑（场景标签）、皮肤（设置页与顶栏徽章）、标题栏按钮、固定种子、加入补货、操作记录页内撤销即时刷新；`persistence.spec.ts` 1 条用同一数据库重启验证皮肤与新增库存持久化；`reset.spec.ts` 1 条用独立临时库验证重新导入演示数据（皮肤与新增物品还原），不再依赖 smoke 用例顺序。
+- Vitest（`tests/domain`、`tests/application`、`tests/infrastructure`）：18 个文件 153 条用例，覆盖推荐 / 抽取 / 卡路里 / 临期 / 撤销 payload / 统计聚合纯函数，事务与仓储（临时 SQLite，含 schema v1→v2 迁移），推荐 / 消耗 / 彩蛋 / 水果 / 损耗 / 批量损耗过期 / 设置 / 补货入库与取消 / 统计 / 日志详情与撤销摘要 / 推荐食材余量与候选计数 / 水果剩余库存 / 上次 seed / i18n 字典与本地化（zh/en key 一致、错误码映射、理由与摘要模板）等。
+- Playwright Electron E2E（`tests/e2e`）：20 条、7 个 spec。`smoke.spec.ts` 14 条覆盖启动、正餐推荐 / 换一批 / 确认 + 彩蛋 + 撤销、水果抽取 / 确认 / 损耗、库存损耗与新增编辑（场景标签）、皮肤（设置页与顶栏徽章）、标题栏按钮、固定种子、加入补货 / 已买到入库与撤销、操作记录页内撤销即时刷新；`persistence.spec.ts` 1 条验证重启持久化；`reset.spec.ts` 1 条验证重新导入演示数据；`inventory.spec.ts` 1 条覆盖提醒徽章、库存筛选搜索排序、一键损耗过期并撤销；`stats.spec.ts` 1 条覆盖统计页 7/30 天；`enhancements.spec.ts` 1 条覆盖 Phase 4 增强；`i18n.spec.ts` 1 条覆盖中英文切换与重启持久化。
 - 另有 lint、typecheck、SQL 空库还原、打包版启动探测、空目录试跑（见 `docs/review.md` 第 4、7 节）。
 
 **Q24：课时 9 的 review 发现了什么？**
@@ -112,13 +112,13 @@ AI 在 Web / TS 生态生成质量高；Playwright 原生支持 Electron E2E；V
 
 **Q25：怎么打包？空目录试跑结论是什么？**
 
-`npm run package` 用 electron-builder 打成 `release/linux-unpacked/mealbox`（Linux dir 目标）。`package.json` 的 `build` 配置了 `electronDist: node_modules/electron/dist` 与 `npmRebuild: false`，不联网下载 Electron、也不需要 `make`（better-sqlite3 为 N-API 预编译）。打包版经启动探测可正常读取内置 `database/` 并载入 34 条演示库存。空目录试跑：按 README 复制项目后 `npm ci --ignore-scripts` + 准备 Electron，依次通过 typecheck / lint / 128 条单测 / 15 条 E2E / 打包（见 `docs/review.md` 第 4 节）；二次 review 后本地复跑 129 条单测与 15 条 E2E，第三次 review 修复后为 134 条单测与 16 条 E2E（见 `docs/review.md` 第 7、8 节）。
+`npm run package` 用 electron-builder 打成 `release/linux-unpacked/mealbox`（Linux dir 目标）。`package.json` 的 `build` 配置了 `electronDist: node_modules/electron/dist` 与 `npmRebuild: false`，不联网下载 Electron、也不需要 `make`（better-sqlite3 为 N-API 预编译）。打包版经启动探测可正常读取内置 `database/` 并载入 34 条演示库存。空目录试跑：按 README 复制项目后 `npm ci --ignore-scripts` + 准备 Electron，依次通过 typecheck / lint / 128 条单测 / 15 条 E2E / 打包（见 `docs/review.md` 第 4 节）；二次 review 后本地复跑 129 条单测与 15 条 E2E，第三次 review 修复后为 134 条单测与 16 条 E2E（见 `docs/review.md` 第 7、8 节）；Phase 1～5 后续增强后为 153 条单测与 20 条 E2E（第 9 节）。
 
 ## 六、交付与评分
 
 **Q26：评分证据索引在哪？**
 
-`README.md` 的“评分证据索引”表按 6 分折算逐项列出对应源码、测试与 E2E 用例；功能细节见 `docs/requirements.md`、`docs/rules.md`；架构与决策见 `docs/architecture.md`、`docs/layers.md`、`docs/database.md`、`docs/decisions.md`；过程材料见 `docs/dogfood.md`、`docs/review.md` 与 Git 历史（课时 0～9 的 `feat:` / `fix:` / `refactor:` / `docs:` 提交）。
+`README.md` 的“评分证据索引”表按 10 分折算（核心 4 + 延伸 6）逐项列出对应源码、测试与 E2E 用例；功能细节见 `docs/requirements.md`、`docs/rules.md`；架构与决策见 `docs/architecture.md`、`docs/layers.md`、`docs/database.md`、`docs/decisions.md`；过程材料见 `docs/dogfood.md`、`docs/review.md` 与 Git 历史（课时 0～9 的 `feat:` / `fix:` / `refactor:` / `docs:` 提交）。
 
 **Q27：交付前还有哪些人工确认项或已知限制？**
 
@@ -126,8 +126,34 @@ AI 在 Web / TS 生态生成质量高；Playwright 原生支持 Electron E2E；V
 - `npm run dev` 下首次 Wayland 重启子进程脱离 electron-vite 管理，HMR 行为可能不同；演示建议用构建产物或打包版。
 - 打包目标为 `dir`，未产出 AppImage / deb。
 - Electron 二进制与 `.so` 运行库不随仓库提交，换环境需按 README 准备一次。
-- 其余已知取舍（不做登录、联网菜谱、多批次库存等）见 `docs/decisions.md` 1.7。
+- 其余已知取舍（不做登录、联网菜谱、多批次库存等）见 `docs/decisions.md` 1.7；后续增强的边界：补货「取消」不可撤销、多语言只翻译界面框架/错误码/固定模板（菜谱名、物品名、做法等业务内容保持原文）、快捷“吃掉 1 份”与导出备份 / 打开目录暂缓（`docs/decisions.md` 1.20、1.21）。
 
 **Q28：如何完整演示一遍？**
 
-按 README“推荐演示路径”8 步：正餐盲盒选场景 → 今天吃什么 → 换一批 / 加入补货清单 → 确认做菜 → 彩蛋（来一个 / 不用了）→ 水果盲盒抽 / 换 / 确认吃掉 / 损耗 → 库存管理分类、状态标签、新增编辑、星标、损耗 → 补货清单标记完成 → 顶栏撤销并看操作记录页即时变化 → 设置切换皮肤 / 固定种子 / 重新导入演示数据 → 重启应用验证皮肤与库存保留。预埋数据：过期黄瓜与猕猴桃、缺货虾仁与草莓、低库存土豆、临期鸡胸肉 / 番茄 / 青菜 / 豆腐 / 酸奶 / 牛奶 / 蓝莓、偏爱鸡蛋 / 巧克力 / 香蕉。
+按 README“推荐演示路径”：正餐盲盒选场景 → 今天吃什么 → 查看所需食材与做后余量 / 换一批 / 今天不想吃 / 加入补货清单 → 确认做菜 → 彩蛋（来一个 / 不用了）→ 水果盲盒抽 / 换 / 确认吃掉 / 损耗 → 库存管理分类、状态标签、筛选 chips / 搜索 / 排序、新增编辑、星标、损耗、一键损耗全部过期 → 补货清单「已买到，入库（+建议量）」或「取消」，可撤销 → 顶栏提醒徽章与撤销摘要 → 操作记录筛选 / 展开详情 → 统计页看 7/30 天汇总 → 顶栏切换皮肤与语言 → 设置页上次 seed 填入 / 复制、固定种子、重新导入演示数据 → 重启应用验证皮肤、语言与库存保留。预埋数据：过期黄瓜与猕猴桃、缺货虾仁与草莓、低库存土豆、临期鸡胸肉 / 番茄 / 青菜 / 豆腐 / 酸奶 / 牛奶 / 蓝莓、偏爱鸡蛋 / 巧克力 / 香蕉。
+
+## 七、后续增强（Phase 1～5）
+
+**Q29：顶栏提醒徽章和库存页筛选怎么配合？**
+
+`getAlerts` 只读库存，统计仍有库存的已过期 / 今天到期 / 临期 / 低库存物品名，顶栏显示 🔔 数量徽章（点击进入库存页）；库存页复用同一状态提供 chips（已过期 / 今天到期 / 临期 / 低库存）筛选、名称/场景标签搜索、排序（默认临期优先）与“一键损耗全部过期（N）”。提醒只做应用内徽章，不发系统通知、不弹启动 Toast（决策 1.20）。测试：`tests/application/fruit.test.ts` 的 `getAlerts`、`wasteExpired` 用例；E2E `tests/e2e/inventory.spec.ts`。
+
+**Q30：补货入库为什么需要 schema v2 迁移？怎么保证旧库不丢数据？**
+
+原 `operation_logs.op_type` 的 CHECK 只允许 `meal/snack/fruit/waste`，入库若要写日志可撤销就需要新增 `restock`；SQLite 无法直接修改 CHECK，只能重建表。`database/schema.sql` 将 `user_version` 升到 2，`src/infrastructure/db.ts` 的 `migrateFromV1` 在旧库（`user_version=1`）上建新表 → 复制全部行（保留 id）→ 删旧表 → 改名 → 重建索引，再执行 schema；高于当前版本的库直接报错。测试 `tests/infrastructure/db.test.ts` 用 v1 表结构建库、init 后断言旧日志保留且可插入 `restock`。
+
+**Q31：已买到入库和取消的语义、撤销怎么工作？**
+
+入库 `restockShoppingItem` 在事务内校验 pending 行、库存加建议量、置 done，并写 `operand_logs(op_type='restock', item_id)`，payload 记录库存前后数量与补货行旧状态（`existed=true, oldStatus='pending', oldSuggestedQty`）；`undoLast` 复用现有逻辑：校验当前库存等于 afterQty 后恢复 beforeQty，并把补货行恢复为 pending（`restorePending`），置 `undone=1`。取消 `cancelPendingShopping` 仅删除 pending 行，不改库存、不写日志、不可撤销。若入库后再撤销更早的消耗且涉及同一物品，会因库存已被改过触发 `UNDO_CONFLICT`（1.19 的保护）。见 `src/application/shopping.ts` 与 `tests/application/shopping.test.ts`。
+
+**Q32：统计报表的口径是什么？**
+
+只读 `operation_logs`：窗口为滚动 7 / 30 天（`now - days*24h`），排除 `undone=1` 与窗口外；payload 解析失败跳过。概览统计正餐 / 彩蛋 / 水果 / 损耗 / 补货入库次数、总卡路里与日均卡路里（总卡路里 / 天数）；Top 5 菜谱按 meal 日志计数，消耗食材只累计 meal/snack/fruit 的 `before-after`（损耗与入库不算消耗）；损耗单列次数、总量、原因分布；场景分布来自 meal payload 的 scene；每日卡路里按本地日期分桶。统计页是独立导航页，不替代首页（`src/domain/stats.ts`、`src/application/stats.ts`、`tests/domain/stats.test.ts`、`tests/application/stats.test.ts`、E2E `stats.spec.ts`）。
+
+**Q33：中英文切换（i18n）的范围和实现取舍？**
+
+自研字典位于 `src/shared/i18n.ts`（`zh` / `en` 同 key 集合，`tests/application/i18n.test.ts` 校验一致性与无空值），默认中文，`settings.lang` 持久化（`AppInfo.lang` 启动同步），顶栏语言下拉即时切换。界面框架、导航、按钮、表单、Toast、错误码文案（`errorText` 按 `ErrorCodes` 映射，未知 code 回退后端 message）、后端固定理由模板（`localizeReason`）与日志摘要固定词（`localizeLogSummary`）翻译；场景/皮肤/分类/损耗原因显示标签翻译但存储值保持中文；菜谱名、物品名、做法步骤、备注、seed 等内容数据保持原文。不引第三方库，组件用 `t()` 读取当前语言；重置演示数据时恢复中文。见 `docs/decisions.md` 1.21 与 E2E `i18n.spec.ts`。
+
+**Q34：后续增强后的自动化测试与折算是什么？**
+
+单测 18 个文件 153 条（新增 `stats.test.ts`×2、`i18n.test.ts` 及原有用例扩充），E2E 7 个 spec 20 条（新增 `inventory.spec.ts`、`stats.spec.ts`、`enhancements.spec.ts`、`i18n.spec.ts`）；折算由 6 提升到 10：正餐闭环 2 + 统计报表 2 + 彩蛋 1 + 水果 1 + 撤销 1 + 皮肤 1 + 自动提醒 1 + 多语言 1。`npm run lint` / `npm run typecheck` / `npm test` / `npm run test:e2e` / `npm run package` 均通过。
