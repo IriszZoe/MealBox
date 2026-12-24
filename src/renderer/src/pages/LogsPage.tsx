@@ -5,7 +5,8 @@ const OP_LABELS: Record<OperationLogView['opType'], { label: string; icon: strin
   meal: { label: '正餐', icon: '🍱' },
   snack: { label: '彩蛋', icon: '🍮' },
   fruit: { label: '水果', icon: '🍎' },
-  waste: { label: '损耗', icon: '🗑️' }
+  waste: { label: '损耗', icon: '🗑️' },
+  restock: { label: '补货入库', icon: '🛒' }
 }
 
 function formatTime(iso: string): string {

@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS shopping_list (
 
 CREATE TABLE IF NOT EXISTS operation_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  op_type TEXT NOT NULL CHECK (op_type IN ('meal', 'snack', 'fruit', 'waste')),
+  op_type TEXT NOT NULL CHECK (op_type IN ('meal', 'snack', 'fruit', 'waste', 'restock')),
   combo_id INTEGER REFERENCES combos(id),
   item_id INTEGER REFERENCES items(id),
   payload_json TEXT NOT NULL,
@@ -77,4 +77,5 @@ CREATE INDEX IF NOT EXISTS idx_shopping_list_status ON shopping_list(status);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_shopping_list_pending_item ON shopping_list(item_id) WHERE status = 'pending';
 
 -- 版本标记：区分“全新数据库”与“被用户清空的库”，防止空物品库被误判为新库而重置数据
-PRAGMA user_version = 1;
+-- v2：operation_logs.op_type 允许 restock（补货入库可撤销日志）
+PRAGMA user_version = 2;

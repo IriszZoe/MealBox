@@ -1,6 +1,12 @@
-import type { AddMissingToShoppingResult, ShoppingListResponse } from '@shared/types'
+import type {
+  AddMissingToShoppingResult,
+  RestockResult,
+  ShoppingListResponse
+} from '@shared/types'
 import { AppError, ErrorCodes } from '@shared/errors'
 import { getAlmostReadyCombos } from '@domain/meal'
+import { roundQty } from '@domain/types'
+import { buildOperationPayload, type PayloadShoppingChange } from '@domain/undoPayload'
 import type { Clock, Repositories } from './repositories'
 
 /** 补货清单页（需求 5.4）：待补货 / 已完成两个列表 */
@@ -11,9 +17,61 @@ export function getShoppingList(repos: Repositories): ShoppingListResponse {
   }
 }
 
-/** 标记完成（不物理删除） */
-export function markShoppingDone(repos: Repositories, id: number): void {
-  repos.shopping.markDone(id)
+/**
+ * 已买到：入库 + 标记完成 + 写 restock 日志（可撤销）。
+ * 事务内校验 pending 行、库存加建议量、置 done；payload 记录库存前后数量与补货行旧状态，
+ * undoLast 会恢复库存并把补货行回到 pending。
+ */
+export function restockShoppingItem(
+  deps: { repos: Repositories; clock: Clock },
+  id: number
+): RestockResult {
+  const { repos, clock } = deps
+  return repos.transaction.run(() => {
+    const row = repos.shopping.listByStatus('pending').find((entry) => entry.id === id)
+    if (!row) throw new AppError(ErrorCodes.SHOPPING_NOT_FOUND)
+    const stock = repos.inventory.getStock(row.itemId)
+    if (!stock) throw new AppError(ErrorCodes.ITEM_NOT_FOUND)
+
+    const createdAt = clock.now().toISOString()
+    const beforeQty = stock.quantity
+    const afterQty = roundQty(beforeQty + row.suggestedQty)
+    repos.inventory.applyQuantities([{ itemId: row.itemId, quantity: afterQty }])
+    repos.shopping.markDone(row.id)
+
+    const shoppingChanges: PayloadShoppingChange[] = [
+      { id: row.id, existed: true, oldStatus: 'pending', oldSuggestedQty: row.suggestedQty }
+    ]
+    const payload = buildOperationPayload({
+      opType: 'restock',
+      seed: null,
+      scene: null,
+      note: null,
+      items: [{ itemId: row.itemId, beforeQty, afterQty }],
+      shopping: shoppingChanges
+    })
+    const log = repos.logs.add({
+      opType: 'restock',
+      comboId: null,
+      itemId: row.itemId,
+      payloadJson: payload,
+      createdAt
+    })
+    return {
+      shoppingId: row.id,
+      itemId: row.itemId,
+      itemName: row.itemName,
+      quantityAdded: row.suggestedQty,
+      logId: log.id
+    }
+  })
+}
+
+/** 取消待补货：仅删除 pending 行，不改库存、不写操作日志（不可撤销，决策 1.20） */
+export function cancelPendingShopping(repos: Repositories, id: number): void {
+  const row = repos.shopping.listByStatus('pending').find((entry) => entry.id === id)
+  if (!row) throw new AppError(ErrorCodes.SHOPPING_NOT_FOUND)
+  repos.shopping.remove(row.id)
 }
 
 /**

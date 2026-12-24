@@ -262,6 +262,14 @@ export interface ShoppingListResponse {
   done: ShoppingItem[]
 }
 
+export interface RestockResult {
+  shoppingId: number
+  itemId: number
+  itemName: string
+  quantityAdded: number
+  logId: number
+}
+
 export interface AddMissingToShoppingResult {
   comboId: number
   added: MissingItemView[]

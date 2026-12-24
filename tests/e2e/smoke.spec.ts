@@ -237,7 +237,7 @@ test('设置：固定种子保存后可被清空', async () => {
   await expect(window.locator('.settings-page .seed-input')).toHaveValue('')
 })
 
-test('差一点能做：加入补货清单并在补货页标记完成', async () => {
+test('差一点能做：加入补货清单、已买到入库并撤销', async () => {
   const window = await electronApp.firstWindow()
   await window.waitForLoadState('domcontentloaded')
   await window.getByRole('button', { name: '正餐盲盒' }).click()
@@ -258,11 +258,18 @@ test('差一点能做：加入补货清单并在补货页标记完成', async ()
   await window.locator('.nav').getByRole('button', { name: '补货清单' }).click()
   const pendingRow = window.locator('.almost-item', { hasText: '虾仁' })
   await expect(pendingRow).toContainText('来源：缺料')
-  await pendingRow.getByRole('button', { name: '标记完成' }).click()
-  await expect(window.getByRole('status')).toContainText('已标记完成')
+  await pendingRow.getByRole('button', { name: /已买到，入库/ }).click()
+  await expect(window.getByRole('status')).toContainText('已入库 虾仁 +1')
 
   await window.locator('.scene-row').getByRole('button', { name: /已完成/ }).click()
   await expect(window.locator('.almost-item', { hasText: '虾仁' })).toContainText('已完成')
+
+  // 撤销入库：补货行回到待补货、库存回退，操作摘要显示补货入库
+  await expect(window.locator('.undo-sub')).toContainText('补货入库 虾仁')
+  await window.getByRole('button', { name: '撤销最近一次' }).click()
+  await expect(window.getByRole('status')).toContainText('已撤销最近一次操作')
+  await window.locator('.scene-row').getByRole('button', { name: /待补货/ }).click()
+  await expect(window.locator('.almost-item', { hasText: '虾仁' })).toContainText('来源：缺料')
 })
 
 test('操作记录：在当前页使用顶栏撤销后状态即时刷新', async () => {

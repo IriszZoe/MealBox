@@ -7,7 +7,7 @@ export type ItemCategory = (typeof ITEM_CATEGORIES)[number]
 export const COMBO_TYPES = ['recipe', 'snack_pack', 'fruit_pack'] as const
 export type ComboType = (typeof COMBO_TYPES)[number]
 
-export const OP_TYPES = ['meal', 'snack', 'fruit', 'waste'] as const
+export const OP_TYPES = ['meal', 'snack', 'fruit', 'waste', 'restock'] as const
 export type OpType = (typeof OP_TYPES)[number]
 
 export const SCENES = ['追剧', '加班', '早餐', '待客', '随便'] as const

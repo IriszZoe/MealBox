@@ -7,7 +7,8 @@ export const ErrorCodes = {
   INVALID_CATEGORY: 'INVALID_CATEGORY',
   INVALID_QUANTITY: 'INVALID_QUANTITY',
   INVALID_ARGUMENT: 'INVALID_ARGUMENT',
-  UNDO_CONFLICT: 'UNDO_CONFLICT'
+  UNDO_CONFLICT: 'UNDO_CONFLICT',
+  SHOPPING_NOT_FOUND: 'SHOPPING_NOT_FOUND'
 } as const
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes]
@@ -31,7 +32,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   INVALID_CATEGORY: '物品分类不正确',
   INVALID_QUANTITY: '数量不正确',
   INVALID_ARGUMENT: '参数不正确',
-  UNDO_CONFLICT: '库存在这之后被修改过，无法撤销该操作'
+  UNDO_CONFLICT: '库存在这之后被修改过，无法撤销该操作',
+  SHOPPING_NOT_FOUND: '这条待补货记录不存在或已经处理过了'
 }
 
 export function friendlyMessage(code: string): string {

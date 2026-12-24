@@ -2,6 +2,7 @@
 
 > 版本：v0.1（第二课时）
 > 数据库：SQLite（better-sqlite3，主进程独占访问），连接时开启 `PRAGMA foreign_keys = ON`。
+> 迁移：`PRAGMA user_version = 2`；v1 → v2 在 `src/infrastructure/db.ts` 的 `migrateFromV1` 中重建 `operation_logs` 表以允许 `op_type='restock'`（保留原数据与自增 id），见决策 1.20。
 
 ## 1. 设计原则
 
@@ -80,21 +81,22 @@
 | updated_at | TEXT | NOT NULL | 更新时间 |
 
 约束：`status IN ('pending','done')`，`reason IN ('missing_for_recipe','low_stock')`。
-同一 item 已有 pending 时更新建议数量，不重复插入；标记完成不物理删除。
+同一 item 已有 pending 时更新建议数量，不重复插入；“已买到，入库”在事务中加库存并置 done（写 restock 日志，可撤销）；“取消”删除 pending 行（不写日志）；已完成不物理删除。
 
 ### 2.6 operation_logs（操作日志表）
 
 | 字段 | 类型 | 约束 | 说明 |
 |---|---|---|---|
 | id | INTEGER | PK AUTOINCREMENT | 日志 ID |
-| op_type | TEXT | NOT NULL | `meal` / `snack` / `fruit` / `waste` |
+| op_type | TEXT | NOT NULL | `meal` / `snack` / `fruit` / `waste` / `restock` |
 | combo_id | INTEGER | 可空 → combos.id | 正餐 / 零食组合 ID |
-| item_id | INTEGER | 可空 → items.id | 水果 / 损耗物品 ID |
+| item_id | INTEGER | 可空 → items.id | 水果 / 损耗 / 补货入库物品 ID（批量损耗为 NULL） |
 | payload_json | TEXT | NOT NULL | 撤销 payload（JSON） |
 | created_at | TEXT | NOT NULL | 创建时间 |
 | undone | INTEGER | NOT NULL DEFAULT 0 | 0 未撤销，1 已撤销 |
 
-约束：`op_type IN ('meal','snack','fruit','waste')`，`undone IN (0,1)`。
+约束：`op_type IN ('meal','snack','fruit','waste','restock')`，`undone IN (0,1)`。
+`restock` 为补货入库日志（`item_id` 为入库物品）；批量损耗过期时 `waste` 日志 `item_id = NULL`、payload `items` 含多个物品。
 不物理删除日志，只标记 undone。
 
 `payload_json` 记录：

@@ -29,19 +29,28 @@ function describeLog(log: OperationLog, lookups: LogLookups): { summary: string;
   try {
     const payload = parseOperationPayload(log.payloadJson)
     note = payload.note ?? null
-    const wastedQty = payload.items.reduce((acc, delta) => acc + (delta.beforeQty - delta.afterQty), 0)
+    const movedQty = payload.items.reduce(
+      (acc, delta) =>
+        acc + (log.opType === 'restock' ? delta.afterQty - delta.beforeQty : delta.beforeQty - delta.afterQty),
+      0
+    )
     if (log.opType === 'meal' || log.opType === 'snack') {
       const combo = log.comboId !== null ? lookups.combosById.get(log.comboId) : null
       summary = combo ? combo.name : `组合#${log.comboId}`
     } else if (log.opType === 'fruit') {
       const item = log.itemId !== null ? lookups.itemsById.get(log.itemId) : null
       summary = item ? `吃掉 ${item.name}` : `物品#${log.itemId}`
+    } else if (log.opType === 'restock') {
+      const item = log.itemId !== null ? lookups.itemsById.get(log.itemId) : null
+      summary = item
+        ? `补货入库 ${item.name} ×${formatQty(roundQty(movedQty))}`
+        : `补货入库 #${log.itemId}`
     } else {
       const reason = payload.reason ? `（${payload.reason}）` : ''
       if (log.itemId !== null) {
         const item = lookups.itemsById.get(log.itemId)
         summary = item
-          ? `损耗 ${item.name} ×${formatQty(roundQty(wastedQty))}${reason}`
+          ? `损耗 ${item.name} ×${formatQty(roundQty(movedQty))}${reason}`
           : `损耗 #${log.itemId}${reason}`
       } else {
         const names = payload.items.map(

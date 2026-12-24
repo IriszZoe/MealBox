@@ -15,6 +15,7 @@ import type {
   RecommendMealResponse,
   RecommendSnackInput,
   RecommendSnackResponse,
+  RestockResult,
   ShoppingListResponse,
   UndoPreview,
   UndoResult,
@@ -42,7 +43,8 @@ export const IPC = {
   ITEM_UPSERT: 'item:upsert',
   FAVORITE_TOGGLE: 'favorite:toggle',
   SHOPPING_LIST: 'shopping:list',
-  SHOPPING_MARK_DONE: 'shopping:markDone',
+  SHOPPING_RESTOCK: 'shopping:restock',
+  SHOPPING_CANCEL: 'shopping:cancel',
   SHOPPING_ADD_MISSING: 'shopping:addMissing',
   LOGS_LIST: 'logs:list',
   LOGS_UNDO_PREVIEW: 'logs:undoPreview',
@@ -78,7 +80,8 @@ export interface MealBoxApi {
   upsertItem(input: UpsertItemInput): Promise<IpcResult<{ itemId: number }>>
   toggleFavorite(itemId: number): Promise<IpcResult<{ favorite: boolean }>>
   getShoppingList(): Promise<ShoppingListResponse>
-  markShoppingDone(id: number): Promise<IpcResult<null>>
+  restockShoppingItem(id: number): Promise<IpcResult<RestockResult>>
+  cancelShoppingItem(id: number): Promise<IpcResult<null>>
   addMissingToShopping(comboId: number): Promise<IpcResult<AddMissingToShoppingResult>>
   getOperationLogs(includeUndone: boolean): Promise<OperationLogView[]>
   getUndoPreview(): Promise<UndoPreview | null>

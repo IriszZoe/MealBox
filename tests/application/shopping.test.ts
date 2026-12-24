@@ -6,7 +6,8 @@ import { ErrorCodes } from '@shared/errors'
 import { initDatabase } from '@infrastructure/db'
 import { createRepositories, systemClock } from '@infrastructure/createRepositories'
 import type { Repositories } from '@application/repositories'
-import { addMissingToShopping, getShoppingList, markShoppingDone } from '@application/shopping'
+import { addMissingToShopping, cancelPendingShopping, getShoppingList, restockShoppingItem } from '@application/shopping'
+import { undoLast } from '@application/undoLast'
 
 const databaseDir = resolve(import.meta.dirname, '../../database')
 const tempDirs: string[] = []
@@ -67,14 +68,65 @@ describe('addMissingToShopping 用例', () => {
     )
   })
 
-  it('加入补货不写操作日志，清单可标记完成且不物理删除', () => {
+  it('加入补货不写操作日志', () => {
     const repos = makeRepos()
     addMissingToShopping({ repos, clock: systemClock }, 8)
     expect(repos.logs.getLatestActive()).toBeNull()
+    expect(getShoppingList(repos).pending).toHaveLength(1)
+  })
+})
+
+describe('restockShoppingItem / cancelPendingShopping 用例', () => {
+  it('已买到入库：事务加库存、置完成、写 restock 日志，撤销恢复库存与 pending', () => {
+    const repos = makeRepos()
+    addMissingToShopping({ repos, clock: systemClock }, 8)
     const row = getShoppingList(repos).pending[0]
-    markShoppingDone(repos, row.id)
+    expect(repos.inventory.getStock(row.itemId)?.quantity).toBe(0)
+
+    const result = restockShoppingItem({ repos, clock: systemClock }, row.id)
+    expect(result).toMatchObject({ itemId: row.itemId, itemName: '虾仁', quantityAdded: 1 })
+    expect(repos.inventory.getStock(row.itemId)?.quantity).toBe(1)
     const list = getShoppingList(repos)
     expect(list.pending).toHaveLength(0)
     expect(list.done[0]).toMatchObject({ id: row.id, itemId: 10, status: 'done' })
+    const log = repos.logs.getLatestActive()
+    expect(log?.opType).toBe('restock')
+
+    undoLast({ repos, clock: systemClock })
+    expect(repos.inventory.getStock(row.itemId)?.quantity).toBe(0)
+    expect(getShoppingList(repos).pending[0]).toMatchObject({
+      id: row.id,
+      itemId: 10,
+      suggestedQty: 1,
+      status: 'pending'
+    })
+    expect(getShoppingList(repos).done).toHaveLength(0)
+    expect(repos.logs.getLatestActive()).toBeNull()
+  })
+
+  it('取消待补货：删除 pending 行、不改库存、不写日志', () => {
+    const repos = makeRepos()
+    addMissingToShopping({ repos, clock: systemClock }, 8)
+    const row = getShoppingList(repos).pending[0]
+    const beforeQty = repos.inventory.getStock(row.itemId)?.quantity
+    cancelPendingShopping(repos, row.id)
+    expect(getShoppingList(repos).pending).toHaveLength(0)
+    expect(repos.inventory.getStock(row.itemId)?.quantity).toBe(beforeQty)
+    expect(repos.logs.getLatestActive()).toBeNull()
+  })
+
+  it('记录不存在或已完成时抛 SHOPPING_NOT_FOUND', () => {
+    const repos = makeRepos()
+    expect(() => restockShoppingItem({ repos, clock: systemClock }, 9999)).toThrowError(
+      ErrorCodes.SHOPPING_NOT_FOUND
+    )
+    expect(() => cancelPendingShopping(repos, 9999)).toThrowError(ErrorCodes.SHOPPING_NOT_FOUND)
+    addMissingToShopping({ repos, clock: systemClock }, 8)
+    const row = getShoppingList(repos).pending[0]
+    restockShoppingItem({ repos, clock: systemClock }, row.id)
+    expect(() => restockShoppingItem({ repos, clock: systemClock }, row.id)).toThrowError(
+      ErrorCodes.SHOPPING_NOT_FOUND
+    )
+    expect(() => cancelPendingShopping(repos, row.id)).toThrowError(ErrorCodes.SHOPPING_NOT_FOUND)
   })
 })

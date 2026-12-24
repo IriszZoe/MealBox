@@ -14,7 +14,12 @@ import { pickFruit } from '@application/pickFruit'
 import { confirmFruit } from '@application/confirmFruit'
 import { wasteItem, wasteExpired } from '@application/wasteItem'
 import { getInventory, getAlerts, upsertItem, toggleFavorite } from '@application/inventory'
-import { getShoppingList, markShoppingDone, addMissingToShopping } from '@application/shopping'
+import {
+  getShoppingList,
+  restockShoppingItem,
+  cancelPendingShopping,
+  addMissingToShopping
+} from '@application/shopping'
 import { getOperationLogs, getUndoPreview } from '@application/logs'
 import { updateSettings } from '@application/updateSettings'
 import { resetDemoData } from '@application/resetDemoData'
@@ -308,12 +313,21 @@ function registerIpcHandlers(clock: Clock): void {
 
   ipcMain.handle(IPC.SHOPPING_LIST, () => getShoppingList(requireRepos()))
 
-  ipcMain.handle(IPC.SHOPPING_MARK_DONE, (_event, id: unknown) =>
+  ipcMain.handle(IPC.SHOPPING_RESTOCK, (_event, id: unknown) =>
     wrap(() => {
       if (!Number.isInteger(id)) {
         throw new AppError(ErrorCodes.INVALID_ARGUMENT, 'id 必须是整数')
       }
-      markShoppingDone(requireRepos(), id as number)
+      return restockShoppingItem({ repos: requireRepos(), clock }, id as number)
+    })
+  )
+
+  ipcMain.handle(IPC.SHOPPING_CANCEL, (_event, id: unknown) =>
+    wrap(() => {
+      if (!Number.isInteger(id)) {
+        throw new AppError(ErrorCodes.INVALID_ARGUMENT, 'id 必须是整数')
+      }
+      cancelPendingShopping(requireRepos(), id as number)
       return null
     })
   )

@@ -31,19 +31,38 @@ export function ShoppingPage({
     void reload()
   }, [reload, refreshToken])
 
-  const markDone = useCallback(
-    async (id: number) => {
+  const restock = useCallback(
+    async (item: ShoppingItem) => {
       try {
-        const res = await window.mealbox.markShoppingDone(id)
+        const res = await window.mealbox.restockShoppingItem(item.id)
         if (!res.ok) {
           showToast(res.message)
           return
         }
-        showToast('已标记完成')
+        showToast(`已入库 ${res.data.itemName} +${res.data.quantityAdded}`)
         onDataChanged()
         await reload()
       } catch {
-        showToast('操作失败，请稍后再试')
+        showToast('入库失败，请稍后再试')
+      }
+    },
+    [onDataChanged, reload, showToast]
+  )
+
+  const cancel = useCallback(
+    async (item: ShoppingItem) => {
+      if (!window.confirm(`确定取消这条补货建议（${item.itemName}）吗？`)) return
+      try {
+        const res = await window.mealbox.cancelShoppingItem(item.id)
+        if (!res.ok) {
+          showToast(res.message)
+          return
+        }
+        showToast(`已取消待补货 ${item.itemName}`)
+        onDataChanged()
+        await reload()
+      } catch {
+        showToast('取消失败，请稍后再试')
       }
     },
     [onDataChanged, reload, showToast]
@@ -92,9 +111,14 @@ export function ShoppingPage({
                 {item.status === 'done' && <span className="near-tag">已完成</span>}
               </span>
               {item.status === 'pending' && (
-                <button type="button" onClick={() => void markDone(item.id)}>
-                  标记完成
-                </button>
+                <span className="row-actions">
+                  <button type="button" onClick={() => void restock(item)}>
+                    已买到，入库（+{item.suggestedQty}）
+                  </button>
+                  <button type="button" onClick={() => void cancel(item)}>
+                    取消
+                  </button>
+                </span>
               )}
             </li>
           ))}
