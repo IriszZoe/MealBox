@@ -133,6 +133,19 @@
 - 理由：覆盖子进程“启动后秒退”这一最后会导致应用消失的路径；消除 E2E 对用例顺序的依赖；用单测锁住 CSS 与主进程底色一致。
 - 取舍：首次原生 Wayland 启动父进程多驻留约 1.5 秒后才退出（子进程窗口已在此期间拉起，不影响界面出现）；`smoke.spec.ts` 其余用例仍共享同一演示库与初始库存约定，修改 seed 时需同步检查；`SETTINGS_UPDATE` 对非字符串字段按缺失处理、E2E 对原生 confirm 的处理方式保留。
 
+### 1.19 第三次 Review 的库存事务、撤销一致性与信封统一
+
+- 背景：外部 review 指出：`upsertItem` 未事务化且编辑不存在的物品会静默返回；撤销补货行不恢复 `status`（`oldStatus` 形同虚设）；`toggleFavorite` 对不存在物品抛原生 SQLite 异常；撤销会覆盖消费之后的手工库存修改；`markShoppingDone` 未走 `IpcResult` 信封；`caloriesPerUnit` / `sceneTags` 缺校验；`shopping_list` 待补货唯一性只靠代码；启动初始化失败无提示。
+- 决定：
+  - `upsertItem` 在 application 层用 `repos.transaction.run` 包裹 items + inventory 两表写入；repository 编辑路径 `UPDATE` 影响 0 行时抛 `ITEM_NOT_FOUND`。
+  - 新增错误码 `UNDO_CONFLICT`：`undoLast` 在事务内校验每个 item 当前数量仍等于 payload 的 `afterQty`（库存编辑不写日志），不一致则拒绝撤销，避免覆盖手工修改；UI 展示友好文案“库存在这之后被修改过，无法撤销该操作”。
+  - `restorePending` 增加 `status` 参数并恢复 `oldStatus`：撤销时本次更新过的补货行恢复到旧数量与旧状态（例如被“标记完成”后会回到 pending）；本次新增的行仍按“撤销=删除”处理，因此该行若在撤销前被标记完成会被删除——标记完成不写日志、不参与撤销，已知边界记录备查（1.17 边界延伸）。
+  - `toggleFavorite` 校验物品存在，否则抛 `ITEM_NOT_FOUND`；`upsertItem` 校验 `caloriesPerUnit` 非负有限并把 `sceneTags` 过滤到合法场景；main 的 `parseUpsertItem` 同步同样校验。
+  - `markShoppingDone` 与其它写操作一致走 `IpcResult` 信封（返回 null），renderer 按 `res.ok` 处理；设置页 `selectSkin` 补 try/catch；操作记录页未撤销日志区分“可撤销 / 不可撤销”（仅最新一条可撤销）。
+  - `shopping_list` 增加 `(item_id) WHERE status='pending'` 部分唯一索引，作为代码去重之外的数据库兜底。
+  - `app.whenReady` 初始化链补 `.catch`，失败时 `dialog.showErrorBox` 提示并输出错误日志。
+- 取舍：撤销冲突采用“拒绝而非覆盖”策略，代价是库存被编辑后需先自行处理再撤销；库存编辑（upsertItem）仍不写操作日志，因此不参与撤销（避免撤销链复杂化）。
+
 ## 2. AI 生成与人工审查
 
 > 开发过程中持续记录：AI 生成了什么、我如何审查、运行并修改。
@@ -142,7 +155,7 @@
 - 课时 9 两轮审查：
   - 外部 AI review 提出 7 条窗口建议：人工核验后吸收启动底色跟随皮肤、`center: true`、Wayland 重启失败降级、重绘定时器清理、`.vscode/` 忽略、决策文档补充与标题栏 E2E；对“WSLg 下 `maximize()` 可能无效”做了实测，确认原生 Wayland 下生效（bounds 实测记录见 `docs/review.md`），未加 `setBounds` 兜底；dev 模式重启与边缘拖拽 resize 列为已知限制 / 人工确认项。
   - 自查发现 6 处需求缺口（加入补货占位、清空固定种子、撤销后当前页刷新、重置后皮肤状态、库存场景标签、水果页损耗入口），全部修复并补测试，详见 `docs/review.md` 与 1.17。
-- 审查结果：`npm run lint`、`npm run typecheck`、`npm test`（129 条）、`npm run test:e2e`（15 条）全部通过；SQL 空库还原、打包版启动探测与空目录试跑均通过（`docs/review.md` 第 4、7 节）。
+- 审查结果：`npm run lint`、`npm run typecheck`、`npm test`（134 条）、`npm run test:e2e`（16 条）全部通过；SQL 空库还原、打包版启动探测与空目录试跑均通过（`docs/review.md` 第 4、7、8 节）。
 
 ## 3. Dogfood 发现的问题与改进
 

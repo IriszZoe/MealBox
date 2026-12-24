@@ -151,7 +151,7 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 |---|---|
 | `npm run lint` | ESLint 检查（含分层 import 限制：`src/domain` / `src/application` / `src/renderer` 等） |
 | `npm run typecheck` | `tsc --noEmit` 检查 node 侧与 web 侧两个工程 |
-| `npm test` | Vitest 单元测试：15 个测试文件、129 条用例（domain / application / infrastructure） |
+| `npm test` | Vitest 单元测试：15 个测试文件、134 条用例（domain / application / infrastructure） |
 | `npm run test:e2e` | 先构建再运行 Playwright Electron 端到端测试：16 条（`smoke.spec.ts` 14 条 + `persistence.spec.ts` 1 条 + `reset.spec.ts` 1 条），需要 WSLg 图形会话 |
 | `npm run package` | 构建并打包 Linux 解包目录到 `release/linux-unpacked/mealbox`；`build` 配置了 `electronDist` 指向本地 `node_modules/electron/dist` 且 `npmRebuild: false`，不依赖网络下载 Electron，也不需要 `make` |
 | `npm run dist` | 同 `electron-builder`（当前 `linux.target` 为 `dir`，输出与 `package` 相同的解包目录） |

@@ -131,6 +131,7 @@
 | idx_combos_type | combos(type) | 按类型筛选菜谱 / 零食包 |
 | idx_operation_logs_created | operation_logs(created_at) | 取最近一条日志 / 7 天去重 |
 | idx_shopping_list_status | shopping_list(status) | 补货清单待补货查询 |
+| ux_shopping_list_pending_item | shopping_list(item_id) WHERE status='pending'（部分唯一） | 同一物品最多一条待补货记录，代码去重之外的数据库兜底 |
 
 主键、唯一约束与关键外键自动建索引。
 

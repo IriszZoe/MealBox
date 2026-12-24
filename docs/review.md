@@ -44,7 +44,7 @@
 |---|---|
 | `npm run lint` | 通过 |
 | `npm run typecheck` | 通过（node + web 两个 tsconfig） |
-| `npm test` | 15 个测试文件、129 条用例全部通过（新增 `tests/application/shopping.test.ts` 4 条；皮肤底色 CSS 一致性 1 条） |
+| `npm test` | 15 个测试文件、134 条用例全部通过（新增 `tests/application/shopping.test.ts` 4 条；皮肤底色 CSS 一致性 1 条；第三次 review 新增撤销冲突 / 补货状态恢复 / 库存校验等 5 条） |
 | `npm run test:e2e` | 16 条全部通过：`tests/e2e/smoke.spec.ts` 14 条 + `tests/e2e/persistence.spec.ts` 1 条 + `tests/e2e/reset.spec.ts` 1 条（首轮交付时为 smoke 14 条，二次 review 拆出重置用例，交付走查又补顶栏皮肤切换用例，见第 7 节） |
 | SQL 空库还原 | 空库执行 `database/schema.sql` + `database/seed.sql`：`items 34 / inventory 34 / combos 18 / combo_items 49 / favorite_items 3 / settings 3 / shopping_list 0 / operation_logs 0`，`user_version=1` |
 | 打包 | `npm run package` 生成 `release/linux-unpacked/mealbox`（约 316 MB），无需联网下载 Electron 或 `make`（`electronDist` 指向本地 + `npmRebuild: false`） |
@@ -68,7 +68,7 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 
 ## 6. 结论
 
-需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、129 条单元测试、16 条 E2E、SQL 还原、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
+需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、134 条单元测试、16 条 E2E、SQL 还原、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
 
 ## 7. 二次 Review 跟进（交付后复查）
 
@@ -85,4 +85,23 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 
 二次 review 后复跑结果：`npm run lint`、`npm run typecheck`、`npm test`（129 条）、`npm run test:e2e`（15 条：smoke 13 + persistence 1 + reset 1）、`npm run package` 均通过；普通启动（不带 ozone 参数）实测父进程正常退出、原生 Wayland 子进程正常运行。
 
-交付走查补充：①顶栏“皮肤：xxx”徽章改为可点击下拉切换（与设置页共用 `skin` 状态并持久化，新增 E2E“顶栏皮肤徽章：点击即可切换皮肤并与设置页同步”）；②深夜食堂皮肤下过期行 / 过期标签 / 今天到期标签 / 错误提示条改为皮肤语义色变量，修复浅粉底配浅色文字看不清的问题（记录见 `docs/dogfood.md`）。当前单元测试 129 条，E2E 16 条（smoke 14 + persistence 1 + reset 1）。
+交付走查补充：①顶栏“皮肤：xxx”徽章改为可点击下拉切换（与设置页共用 `skin` 状态并持久化，新增 E2E“顶栏皮肤徽章：点击即可切换皮肤并与设置页同步”）；②深夜食堂皮肤下过期行 / 过期标签 / 今天到期标签 / 错误提示条改为皮肤语义色变量，修复浅粉底配浅色文字看不清的问题（记录见 `docs/dogfood.md`）。当前单元测试 134 条，E2E 16 条（smoke 14 + persistence 1 + reset 1）。
+
+## 8. 第三次 Review 跟进（交付后复查）
+
+按“正确性优先、顺带一致性”的口径处理，采用与暂缓项如下：
+
+| 建议 | 结论 | 处理 |
+|---|---|---|
+| `upsertItem` 缺事务、编辑不存在物品静默返回 | 吸收 | application 层 `transaction.run` 包裹；repository 编辑路径 `UPDATE` 0 行时抛 `ITEM_NOT_FOUND`（补单测） |
+| 撤销不恢复补货行 `status` | 吸收 | `restorePending` 增加 `status` 参数，撤销恢复旧建议数量与旧状态；本次新增行的“标记完成后被撤销=删除”边界写入 `docs/decisions.md` 1.19（补“补货标记完成后撤销恢复 pending”单测） |
+| `toggleFavorite` 对不存在物品抛原生 SQLite 异常 | 吸收 | application 校验物品存在，抛 `ITEM_NOT_FOUND`（补单测） |
+| 撤销覆盖消费后的手工库存修改 | 吸收 | 新增 `UNDO_CONFLICT`：`undoLast` 事务内校验当前数量仍等于 `afterQty`，不一致拒绝撤销（补单测，需求 4.5 已同步） |
+| `markShoppingDone` 信封不一致、设置页缺少 try/catch | 吸收 | `markShoppingDone` 改走 `IpcResult<null>`，renderer 按 `res.ok` 处理；`SettingsPage.selectSkin` 补 try/catch |
+| `caloriesPerUnit` / `sceneTags` 校验缺口 | 吸收 | application 与 main `parseUpsertItem` 同步校验卡路里非负有限、场景标签过滤到合法集合（补单测） |
+| 数据库兜底 | 部分吸收 | `shopping_list` 增加 `(item_id) WHERE status='pending'` 部分唯一索引；日志时间窗口过滤、迁移分支暂缓（见下方暂缓项） |
+| 渲染层小问题 | 部分吸收 | `InventoryPage.reload` 加卸载取消标记；`ItemForm` 新增默认分类跟随当前 Tab；`WasteDialog` 数量 `step="any"` 支持小数；`LogsPage` 未撤销日志区分“可撤销 / 不可撤销” |
+| 启动失败无提示 | 吸收 | `app.whenReady` 链补 `.catch`，`dialog.showErrorBox` 提示并输出错误日志 |
+| 校验读在事务外（6）、渲染层请求竞态（9 其余）、E2E 每用例独立库（11）、main 拆模块与 CSP 收紧（13 其余） | 暂缓 | 单进程同步 better-sqlite3 下无并发竞态；渲染层竞态仅影响快速连点旧响应，风险低；smoke 共享演示库的耦合已在 `decisions.md` 1.18 记录且 reset 用例已拆出——均作为后续迭代项 |
+
+第三次 review 后复跑结果：`npm run lint`、`npm run typecheck`、`npm test`（134 条）、`npm run test:e2e`（16 条）、`npm run package` 均通过。
