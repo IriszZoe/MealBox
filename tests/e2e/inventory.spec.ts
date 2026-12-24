@@ -17,6 +17,11 @@ test('提醒徽章、库存筛选搜索与一键损耗过期（可撤销）', as
     await expect(badge).toHaveClass(/has-alerts/)
     await expect(window.locator('.alert-count')).toHaveText(/^[1-9]\d*$/)
     await badge.click()
+    const alertPanel = window.locator('.alert-panel')
+    await expect(alertPanel).toBeVisible()
+    await expect(alertPanel).toContainText('已过期')
+    await expect(alertPanel).toContainText('黄瓜')
+    await alertPanel.getByRole('button', { name: '查看库存' }).click()
     await expect(window.locator('.inventory-table')).toBeVisible()
 
     // 状态 chips：已过期筛选只显示过期行，再点一次清除

@@ -53,9 +53,11 @@ function App(): React.JSX.Element {
   const [dataVersion, setDataVersion] = useState(0)
   const [skinMenuOpen, setSkinMenuOpen] = useState(false)
   const [langMenuOpen, setLangMenuOpen] = useState(false)
+  const [alertsOpen, setAlertsOpen] = useState(false)
   const toastTimer = useRef<number | null>(null)
   const skinPickerRef = useRef<HTMLDivElement | null>(null)
   const langPickerRef = useRef<HTMLDivElement | null>(null)
+  const alertsRef = useRef<HTMLDivElement | null>(null)
 
   const showToast = useCallback((message: string) => {
     setToast(message)
@@ -146,7 +148,7 @@ function App(): React.JSX.Element {
   )
 
   useEffect(() => {
-    if (!skinMenuOpen && !langMenuOpen) return
+    if (!skinMenuOpen && !langMenuOpen && !alertsOpen) return
     const onPointerDown = (event: MouseEvent): void => {
       const target = event.target as Node
       if (skinPickerRef.current && !skinPickerRef.current.contains(target)) {
@@ -155,11 +157,15 @@ function App(): React.JSX.Element {
       if (langPickerRef.current && !langPickerRef.current.contains(target)) {
         setLangMenuOpen(false)
       }
+      if (alertsRef.current && !alertsRef.current.contains(target)) {
+        setAlertsOpen(false)
+      }
     }
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         setSkinMenuOpen(false)
         setLangMenuOpen(false)
+        setAlertsOpen(false)
       }
     }
     window.addEventListener('mousedown', onPointerDown)
@@ -168,7 +174,7 @@ function App(): React.JSX.Element {
       window.removeEventListener('mousedown', onPointerDown)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [langMenuOpen, skinMenuOpen])
+  }, [alertsOpen, langMenuOpen, skinMenuOpen])
 
   useEffect(() => {
     let cancelled = false
@@ -324,29 +330,73 @@ function App(): React.JSX.Element {
               <p>{lang === 'zh' ? (info?.slogan ?? t('app.slogan')) : t('app.slogan')}</p>
             </div>
             <div className="topbar-actions">
-              <button
-                type="button"
-                className={`alert-badge${alerts.total > 0 ? ' has-alerts' : ''}`}
-                aria-label={
-                  alerts.total > 0
-                    ? t('topbar.alertsAria', { total: alerts.total })
-                    : t('topbar.alertsNone')
-                }
-                title={
-                  alerts.total > 0
-                    ? t('topbar.alertsTitle', {
-                        expired: alerts.expired.length,
-                        today: alerts.today.length,
-                        near: alerts.nearExpiry.length,
-                        low: alerts.lowStock.length
-                      })
-                    : t('topbar.alertsNone')
-                }
-                onClick={() => setPage('inventory')}
-              >
-                <span aria-hidden="true">🔔</span>
-                {alerts.total > 0 && <span className="alert-count">{alerts.total}</span>}
-              </button>
+              <div className="alert-picker" ref={alertsRef}>
+                <button
+                  type="button"
+                  className={`alert-badge${alerts.total > 0 ? ' has-alerts' : ''}`}
+                  aria-haspopup="dialog"
+                  aria-expanded={alertsOpen}
+                  aria-label={
+                    alerts.total > 0
+                      ? t('topbar.alertsAria', { total: alerts.total })
+                      : t('topbar.alertsNone')
+                  }
+                  title={
+                    alerts.total > 0
+                      ? t('topbar.alertsTitle', {
+                          expired: alerts.expired.length,
+                          today: alerts.today.length,
+                          near: alerts.nearExpiry.length,
+                          low: alerts.lowStock.length
+                        })
+                      : t('topbar.alertsNone')
+                  }
+                  onClick={() => setAlertsOpen((open) => !open)}
+                >
+                  <span aria-hidden="true">🔔</span>
+                  {alerts.total > 0 && <span className="alert-count">{alerts.total}</span>}
+                </button>
+                {alertsOpen && (
+                  <div
+                    className="alert-panel"
+                    role="dialog"
+                    aria-label={t('topbar.alertsPanelTitle')}
+                  >
+                    <h4>{t('topbar.alertsPanelTitle')}</h4>
+                    {alerts.total === 0 ? (
+                      <p className="placeholder">{t('topbar.alertsNone')}</p>
+                    ) : (
+                      <div className="alert-groups">
+                        {(
+                          [
+                            [t('inv.expiredChip', { count: alerts.expired.length }), alerts.expired, 'expired-tag'],
+                            [t('inv.todayChip', { count: alerts.today.length }), alerts.today, 'today-tag'],
+                            [t('inv.nearChip', { count: alerts.nearExpiry.length }), alerts.nearExpiry, 'near-tag'],
+                            [t('inv.lowChip', { count: alerts.lowStock.length }), alerts.lowStock, 'near-tag']
+                          ] as const
+                        ).map(([label, names, className]) =>
+                          names.length > 0 ? (
+                            <div key={label} className="alert-group">
+                              <span className={className}>{label}</span>
+                              <p>{names.join(t('common.sep'))}</p>
+                            </div>
+                          ) : null
+                        )}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className="alert-panel-action"
+                      onClick={() => {
+                        setAlertsOpen(false)
+                        setPage('inventory')
+                      }}
+                    >
+                      {t('topbar.viewInventory')}
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="skin-picker" ref={skinPickerRef}>
                 <button
                   type="button"
