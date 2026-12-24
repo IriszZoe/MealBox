@@ -113,17 +113,42 @@
 - 理由：Ozone 平台在进入主进程 JS 前就已确定，只在 JS 里 `appendSwitch` 会造成浏览器进程 X11 / GPU 进程 Wayland 的混合状态（窗口空白），必须在启动参数层面切到原生 Wayland，才能拿到真实的 `scaleFactor=2` 与 2880×1620 物理分辨率，文字图标清晰；普通窗口与最大化/全屏也恢复语义区分。
 - 取舍：WSLg 下首次启动多一次进程重启；已带该参数的启动方式（包括 E2E）不会重复重启；非 Wayland 环境仍按原 X11 行为运行。
 
+### 1.17 课时 9 Review 补漏与打包配置
+
+- 背景：课时 9 对照需求走查发现 6 处实现缺口：①“差一点能做”的“加入补货清单”按钮是禁用占位（需求 4.2.7、5.1）；②设置页清空固定种子不生效（main handler 把空串当“未传”）；③顶栏撤销后当前打开的库存 / 补货 / 操作记录页不刷新（需求 5.5）；④“重新导入演示数据”后设置页皮肤按钮选中状态不同步；⑤库存新增 / 编辑表单缺“场景标签”字段（需求 5.3）；⑥水果页缺“损耗”入口（需求 5.2、4.6）。同时 `npm run package` 在无 `make` 的 WSL 环境会因 electron-builder 触发 better-sqlite3 重编译而失败。
+- 决定：
+  - 新增 application 用例 `addMissingToShopping` 与通道 `shopping:addMissing`（shared / preload / main / renderer 同步）：按 `comboId` 在当前库存下重新计算缺料，只取非过期缺料，事务内逐个 `upsertPending(itemId, missingQty, 'missing_for_recipe')`，复用 1.12 的合并策略，走 `IpcResult` 信封；renderer 仅在 `missing.length > 0` 时显示按钮。
+  - `main` 的 `SETTINGS_UPDATE` 用 `null` 表示字段缺失不更新，空串原样传给 `updateSettings` 以清除固定种子。
+  - `App` 维护 `dataVersion`，撤销成功后递增并作为 `refreshToken` 传给库存 / 补货 / 操作记录页触发重载；操作记录页加载加 `cancelled` 清理。
+  - 重置演示数据后设置页同步 `setSkin('warm_sun')`。
+  - 库存表单用场景 chips（追剧 / 加班 / 早餐 / 待客）编辑 `sceneTags`，不提供“随便”（评分逻辑对“随便”不加分，旧数据已有的“随便”保留）；水果结果卡复用 `WasteDialog`，损耗后重抽并排除刚损耗的物品。
+  - `package.json` 的 `build` 增加 `electronDist: node_modules/electron/dist` 与 `npmRebuild: false`：使用本地已准备的 Electron 二进制离线打包，跳过 native 重编译（better-sqlite3 为 N-API 预编译，Node / Electron 通用）。
+- 取舍：加入补货不写操作日志、不可撤销（需求只要求消耗 / 损耗写日志），只新增或合并 `pending` 行，可由“标记完成”流转；缺料数量以后端当前库存重算为准，避免前端数据过期。
+- 理由：缺口全部来自需求与实现的落差，修复后需求 4.x / 5.x 条目与界面 / 用例一一对应；打包配置让 `npm run package` 在交付环境可离线执行，并已通过空目录试跑验证（见 `docs/review.md`）。
+
 ## 2. AI 生成与人工审查
 
 > 开发过程中持续记录：AI 生成了什么、我如何审查、运行并修改。
 
-（待后续课时补充）
+- 生成方式：各课时由 AI 按 `docs/requirements.md`、`docs/rules.md`、`docs/layers.md` 生成 domain / application / infrastructure / main / preload / renderer 代码与对应 Vitest / Playwright 测试；提交前人工审阅决定取舍。
+- 审查方式：逐课时对照需求与规则核对边界（7 天去重只在 `confirmMeal` 写日志、过期只能损耗、补货合并取 max、固定种子空值语义、事务与撤销 payload 等）；每课时结束做 AI / 人工 review，将问题整理为 `fix:` / `refactor:` 提交（如 `83f5174`、`1ad4962`、`95b330b`、`f3c7582`、`a917ccc`）。
+- 课时 9 两轮审查：
+  - 外部 AI review 提出 7 条窗口建议：人工核验后吸收启动底色跟随皮肤、`center: true`、Wayland 重启失败降级、重绘定时器清理、`.vscode/` 忽略、决策文档补充与标题栏 E2E；对“WSLg 下 `maximize()` 可能无效”做了实测，确认原生 Wayland 下生效（bounds 实测记录见 `docs/review.md`），未加 `setBounds` 兜底；dev 模式重启与边缘拖拽 resize 列为已知限制 / 人工确认项。
+  - 自查发现 6 处需求缺口（加入补货占位、清空固定种子、撤销后当前页刷新、重置后皮肤状态、库存场景标签、水果页损耗入口），全部修复并补测试，详见 `docs/review.md` 与 1.17。
+- 审查结果：`npm run lint`、`npm run typecheck`、`npm test`（128 条）、`npm run test:e2e`（15 条）全部通过；SQL 空库还原、打包版启动探测与空目录试跑均通过（`docs/review.md` 第 4 节）。
 
 ## 3. Dogfood 发现的问题与改进
 
 > 自己试用后记录不顺手的地方及修改。
 
-（待后续课时补充）
+- 课时 8 走查记录见 `docs/dogfood.md`：彩蛋“换一批”逐条累积排除、确认做菜 / 确认吃掉防抖、顶栏撤销按钮接入 `hasUndoable` 实现禁用态。
+- 课时 9 代码 review 与 E2E 走查补充：
+  - “差一点能做”的“加入补货清单”此前只是禁用占位，补成可用功能并在补货页可标记完成。
+  - 设置页清空固定种子后实际仍沿用旧种子，已修正并补 E2E 验证重新读取设置后的值。
+  - 停留在操作记录 / 库存 / 补货页时点顶栏撤销，页面数据不刷新，现通过 `dataVersion` 联动刷新。
+  - “重新导入演示数据”后设置页皮肤选中状态不同步，已修正。
+  - 库存表单缺场景标签、水果结果卡缺损耗入口，按需求补齐。
+  - WSLg 窗口体验问题（XWayland 发虚、失焦后无响应、最小化恢复无输入、系统标题栏异常、光标过大）在 `d3d71be` 与 `42e28ef` 中修复，决策见 1.16。
 
 ## 4. 未来工作
 

@@ -52,18 +52,21 @@ flowchart TD
 
 - 按“用例级 API”设计，不按数据表开通道。
 - `src/shared/ipc.ts` 定义 `MealBoxApi` 与通道常量；`preload` 暴露 `window.mealbox`。
-- 至少包含以下用例：
+- 当前实际暴露的用例级通道（与 `src/shared/ipc.ts` 的 `IPC` / `MealBoxApi` 一致）：
 
 ```
-getInventory, upsertItem, toggleFavorite,
-recommendMeal, getAlmostReadyRecipes, confirmMeal, addShoppingItems,
+getAppInfo, getInventory, upsertItem, toggleFavorite,
+recommendMeal（响应内含 almostReady 缺料列表）, confirmMeal,
 recommendSnack, confirmSnack,
 pickFruit, confirmFruit,
 wasteItem,
-getShoppingList, markShoppingDone,
-getOperationLogs, undoLast,
-getSettings, updateSettings, resetDemoData
+getShoppingList, markShoppingDone, addMissingToShopping,
+getOperationLogs, hasUndoable, undoLast,
+getSettings, updateSettings, resetDemoData,
+minimizeWindow, toggleMaximizeWindow, closeWindow, isWindowMaximized
 ```
+
+- main → renderer 的推送事件：`window:maximizedChanged`、`window:activityChanged`，preload 以 `onWindowMaximizedChange` / `onWindowActivityChange` 订阅并返回 cleanup。
 
 - 每新增一个用例，同步更新 `shared/ipc.ts`、preload、main handler、renderer 调用，不最后补。
 
@@ -114,7 +117,8 @@ MealBox/
 │  ├─ rules.md
 │  ├─ dogfood.md
 │  ├─ decisions.md
-│  └─ review.md
+│  ├─ review.md
+│  └─ qa.md
 ├─ plans/
 │  └─ 00-roadmap.md
 ├─ src/

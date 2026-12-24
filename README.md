@@ -4,4 +4,194 @@
 
 开饭盲盒是一个本地桌面餐桌决策与库存管理工具：根据现有食材库存推荐可执行的正餐并给出推荐理由；正餐确认后，再按零食库存生成餐后随机搭配；水果有独立盲盒入口；所有消耗写入操作日志并支持撤销回滚。
 
-> 运行说明将在交付前补全（环境要求、安装依赖、导入 SQL、启动、Lint、测试、演示入口、评分证据索引）。当前处于开发阶段。
+## 功能一览
+
+- **正餐盲盒**：选场景（追剧 / 加班 / 早餐 / 待客 / 随便）→ 从库存可做的菜谱中推荐 → 查看推荐理由、卡路里合计与文字做法 → 换一批 / 确认做菜扣库存；页面下方“差一点能做”列出缺料菜谱，可一键加入补货清单。
+- **餐后彩蛋**：正餐确认后可选抽零食 / 水果组合（不强制），支持换一批、确认吃掉、关闭。
+- **水果盲盒**：独立入口随时抽一个水果，临期与偏爱优先、换一批不重复；可确认吃掉，也可直接在结果卡损耗。
+- **库存管理**：食材 / 零食 / 水果三分类；新增 / 编辑（含场景标签）、临期 / 今天到期 / 已过期 / 低库存标签、偏爱星标、损耗弹窗。
+- **补货清单**：待补货 / 已完成两个 Tab；来源区分“缺料 / 低库存”；标记完成不物理删除。
+- **操作记录与撤销**：正餐 / 彩蛋 / 水果 / 损耗统一写日志；顶栏“撤销最近一次”回滚库存与补货变更，当前打开的操作记录、库存、补货页即时刷新。
+- **餐桌皮肤**：暖阳厨房 / 清新餐桌 / 深夜食堂三套暖色系，即时生效并持久化；窗口启动底色跟随皮肤。
+- **固定随机种子**：填入后同输入同结果（便于演示复现），留空则每次随机并把 seed 记入推荐结果与操作日志。
+- **内置演示数据**：34 个物品、18 个组合（12 个菜谱 + 6 个零食 / 水果组合）及预埋的临期、过期、缺货、低库存场景；“重新导入演示数据”可从设置页恢复。
+- **WSLg 适配**：自动切原生 Wayland（`--ozone-platform=wayland`）、无边框窗口 + 应用内自绘标题栏、统一光标大小、失焦 / 最小化恢复输入。
+
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 桌面容器 | Electron 45（主进程 / preload / 渲染进程） |
+| 界面 | React 19 + TypeScript |
+| 构建 | electron-vite（Vite） |
+| 数据库 | SQLite + better-sqlite3（主进程独占访问） |
+| 检查与测试 | ESLint、TypeScript、Vitest、Playwright（Electron 模式） |
+| 打包 | electron-builder（Linux `dir` 目标） |
+
+## 目录结构（简）
+
+```
+MealBox/
+├─ .env                      # 本地演示配置（DB_PATH 等）
+├─ database/
+│  ├─ schema.sql             # 建表 + 索引 + PRAGMA user_version = 1
+│  └─ seed.sql               # 演示数据（可重复导入）
+├─ docs/                     # 需求、架构、分层、数据库、规则、决策、Dogfood、Review、QA
+├─ plans/00-roadmap.md       # 10 课时路线图与测试覆盖落点
+├─ src/
+│  ├─ shared/                # 类型、常量、错误码、IPC 契约
+│  ├─ domain/                # 纯 TS 业务规则（推荐 / 抽取 / 消耗 / 撤销 payload）
+│  ├─ application/           # 用例编排与 repository 接口
+│  ├─ infrastructure/        # better-sqlite3 仓储、事务、初始化
+│  ├─ main/                  # Electron 主进程、窗口与 IPC handler
+│  ├─ preload/               # contextBridge 白名单 window.mealbox
+│  └─ renderer/              # React 页面与样式
+└─ tests/
+   ├─ domain/                # Vitest 纯函数单测
+   ├─ application/           # Vitest 用例测试（临时 SQLite）
+   ├─ infrastructure/        # Vitest 事务 / 仓储测试
+   └─ e2e/                   # Playwright Electron 端到端测试
+```
+
+## 环境要求
+
+- **系统**：WSL2（Ubuntu）+ WSLg 桌面会话；开发与验证环境为 WSL 图形桌面（`WAYLAND_DISPLAY` 或 `DISPLAY` 可用）。
+- **Node.js / npm**：已验证 Node.js v22（LTS）+ npm 10。
+- **图形依赖**：Electron 运行库见下文“Electron 二进制与运行库准备”。
+
+## 安装依赖
+
+```bash
+cd ~/MealBox
+npm ci --ignore-scripts
+```
+
+- `better-sqlite3` v13 自带 N-API 预编译产物（`node_modules/better-sqlite3/prebuilds/linux-x64.node`），Node 与 Electron 通用，无需 `node-gyp` / `make` 重新编译。
+- `--ignore-scripts` 同时避免了 Electron 的 postinstall 访问 GitHub 下载二进制；Electron 二进制按下一节手动准备。
+
+### Electron 二进制与运行库准备
+
+Electron 的 npm 包不包含可执行文件本体，需要把对应版本（当前 `electron@45.8.1`）的 Linux 二进制与运行库放到 `node_modules/electron/dist/`：
+
+1. 获取 `electron-v45.8.1-linux-x64.zip`（来源为 electron/electron GitHub Releases，或复用已有环境准备好的目录），解压内容放入 `node_modules/electron/dist/`，确认 `node_modules/electron/dist/electron` 可执行。
+2. 写入路径标记：
+   ```bash
+   printf 'electron' > node_modules/electron/path.txt
+   ```
+3. 准备运行库：把 `libnss3.so`、`libnspr4.so`、`libnssutil3.so`、`libnssckbi.so`、`libsmime3.so`、`libssl3.so`、`libplc4.so`、`libplds4.so`、`libfreebl3.so`、`libfreeblpriv3.so`、`libsoftokn3.so`、`libasound.so.2`（含对应 `.so.*` 版本文件）放入 `node_modules/electron/dist/`。这些文件可从 Ubuntu 对应 deb 包中提取，或从已准备好的环境复制。
+4. 验证：
+   ```bash
+   ldd node_modules/electron/dist/electron | grep 'not found'   # 应无输出
+   ```
+
+Electron 二进制带有 `$ORIGIN` RPATH，会直接从同目录加载这些 `.so`，无需 `sudo`、`apt` 或 `LD_LIBRARY_PATH`。`node_modules/` 已在 `.gitignore` 中，以上准备不会进入版本库。
+
+## 启动应用
+
+```bash
+npm run dev                  # 开发模式（electron-vite dev）
+npm run build && npm start   # 构建后预览
+```
+
+启动后应用会自动在用户数据目录创建 `mealbox.db`，全新空库会自动执行 `database/schema.sql` 与 `database/seed.sql`。打包版启动方式：
+
+```bash
+npm run package
+./release/linux-unpacked/mealbox
+```
+
+> 在 WSLg 下首次启动会自动检测 `WAYLAND_DISPLAY`，并以 `--ozone-platform=wayland` 重启自身一次以启用原生 Wayland 渲染；E2E 与已带该参数启动的场景不会重复重启。设置 `MEALBOX_DISABLE_WAYLAND=1` 可禁用该行为。
+
+## 环境变量
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `DB_PATH` | 空（`.env` 中预置） | 数据库文件路径；非空时优先于用户数据目录默认路径 |
+| `MEALBOX_DB_PATH` | 未设置 | 数据库文件路径，优先级高于 `DB_PATH`（E2E 用临时库即通过它） |
+| `MEALBOX_DISABLE_WAYLAND` | 未设置 | 设为 `1` 时禁用自动以原生 Wayland 重启（排查窗口问题时可用） |
+| `MEALBOX_SCALE_FACTOR` | 未设置 | 例如 `2`；设置 `force-device-scale-factor` 让高分屏按对应倍率原生渲染 |
+| `MEALBOX_CURSOR_SIZE` | `16` | 启动时设置 `XCURSOR_SIZE` / `WAYLAND_CURSOR_SIZE`，让 WSLg 200% 缩放下光标保持 32px |
+
+`.env` 只在进程环境变量缺失时补值（不覆盖已存在的环境变量）。
+
+## 数据库与 SQL 导入
+
+- `database/schema.sql`：8 张表 + 4 个索引 + `PRAGMA user_version = 1`；用 `user_version` 区分“全新空库”与“被用户清空的库”，避免误重置（`docs/decisions.md` 1.14）。
+- `database/seed.sql`：演示数据，开头会清空业务表并重插（可重复导入，运行时会同步重置 `settings` 与 `sqlite_sequence`）。
+- 已从空库验证：执行两份 SQL 后得到 `items 34 / inventory 34 / combos 18 / combo_items 49 / favorite_items 3 / settings 3 / shopping_list 0 / operation_logs 0`。
+
+手动导入方式（任选其一）：
+
+```bash
+# 系统装有 sqlite3 命令行时
+sqlite3 data/mealbox.db < database/schema.sql
+sqlite3 data/mealbox.db < database/seed.sql
+
+# 没有 sqlite3 命令行时，使用项目已安装的 better-sqlite3
+node -e "const fs=require('fs');const Database=require('better-sqlite3');const db=new Database('data/mealbox.db');db.pragma('foreign_keys=ON');db.exec(fs.readFileSync('database/schema.sql','utf8'));db.exec(fs.readFileSync('database/seed.sql','utf8'));db.close()"
+```
+
+要让应用使用指定数据库文件，将 `DB_PATH` 写入 `.env` 或启动前设置 `MEALBOX_DB_PATH`（建议绝对路径）。应用启动时若目标库 `user_version=0` 且物品表为空，也会自动导入演示数据。
+
+## 常用命令
+
+| 命令 | 说明 |
+|---|---|
+| `npm run lint` | ESLint 检查（含分层 import 限制：`src/domain` / `src/application` / `src/renderer` 等） |
+| `npm run typecheck` | `tsc --noEmit` 检查 node 侧与 web 侧两个工程 |
+| `npm test` | Vitest 单元测试：15 个测试文件、128 条用例（domain / application / infrastructure） |
+| `npm run test:e2e` | 先构建再运行 Playwright Electron 端到端测试：15 条（`smoke.spec.ts` 14 条 + `persistence.spec.ts` 1 条），需要 WSLg 图形会话 |
+| `npm run package` | 构建并打包 Linux 解包目录到 `release/linux-unpacked/mealbox`；`build` 配置了 `electronDist` 指向本地 `node_modules/electron/dist` 且 `npmRebuild: false`，不依赖网络下载 Electron，也不需要 `make` |
+| `npm run dist` | 同 `electron-builder`（当前 `linux.target` 为 `dir`，输出与 `package` 相同的解包目录） |
+
+## 演示入口与演示数据
+
+**预埋场景**（`database/seed.sql` 头部注释）：
+
+- 已过期：黄瓜（id 15）、猕猴桃（id 34）——演示过期食材不可推荐 / 过期水果不被抽取，只能走损耗。
+- 缺货 / 缺料：虾仁（id 10）、草莓（id 32）——演示“差一点能做”（如虾仁炒蛋）与补货。
+- 低库存：土豆（id 5，`quantity 1 < min 2`）。
+- 临期：鸡胸肉、番茄、青菜、豆腐、酸奶、牛奶、蓝莓等（今天 ~ 今天 + 3 天）。
+- 预置偏爱：鸡蛋、巧克力、香蕉。
+
+**推荐演示路径**：
+
+1. 正餐盲盒选场景 → 点“今天吃什么”：查看推荐卡的理由 chips、卡路里合计、展开“查看做法”；点“换一批”换到不同菜谱；到“差一点能做”里找到虾仁炒蛋，点“加入补货清单”。
+2. 点“确认做菜” → 查看 Toast“已扣库存” → 餐后彩蛋卡片可选“来一个”或“不用了”（不强制）。
+3. 水果盲盒：点“抽个水果”（香蕉因临期 + 偏爱排前；过期猕猴桃与缺货草莓不会出现）→ 选“换一批”/“确认吃掉”/“损耗”。
+4. 库存管理：三个分类 Tab、过期行高亮、临期 / 低库存标签；试一次新增 / 编辑物品（含场景标签）、点星标切换偏爱、损耗弹窗（默认数量 1、原因“坏掉”、可写备注）。
+5. 补货清单：查看“待补货”（含来源：缺料 / 低库存）→ 点“标记完成” → 切到“已完成”Tab（不物理删除）。
+6. 顶栏点“撤销最近一次”：Toast 提示库存已恢复；停在当前页面（或进操作记录页）可看到最新日志状态即时变为“已撤销”。
+7. 操作记录页：查看正餐 / 彩蛋 / 水果 / 损耗日志、备注与“可撤销 / 已撤销”状态。
+8. 设置页：切换三套皮肤即时生效；填固定种子并保存（切走再回到设置页仍保留），清空保存后恢复随机；点“重新导入演示数据”确认后皮肤与库存恢复初始状态。关闭并重新启动应用，皮肤与新增 / 修改的库存仍保留。
+
+## 评分证据索引
+
+| 评分项 | 折算 | 主要证据 |
+|---|---:|---|
+| 正餐盲盒完整闭环 | 2 | `src/application/recommendMeal.ts`、`confirmMeal.ts`、`consume.ts`、`undoLast.ts`；`src/domain/meal.ts`、`consume.ts`、`calories.ts`；`tests/application/recommendMeal.test.ts`、`tests/application/consume.test.ts`、`tests/domain/meal.test.ts`；E2E `tests/e2e/smoke.spec.ts` 前 4 条正餐用例 |
+| 餐后彩蛋 | 1 | `src/application/recommendSnack.ts`、`confirmSnack.ts`；`tests/application/snack.test.ts`；E2E“正餐盲盒：确认做菜扣库存弹彩蛋，彩蛋可换一批与确认吃掉，可撤销” |
+| 水果盲盒 | 1 | `src/application/pickFruit.ts`、`confirmFruit.ts`；`tests/application/fruit.test.ts`；E2E“水果盲盒：抽取、确认吃掉并撤销”“水果盲盒：结果卡可直接损耗并撤销” |
+| 操作记录与撤销 | 1 | `src/application/logs.ts`、`undoLast.ts`；`src/domain/undoPayload.ts`；`tests/application/consume.test.ts` 撤销用例；E2E“操作记录：在当前页使用顶栏撤销后状态即时刷新” |
+| 餐桌皮肤切换 | 1 | `src/renderer/src/styles.css`、`src/main/index.ts`（`SKIN_BACKGROUND`）；`tests/application/settings.test.ts`；E2E“设置：切换皮肤即时生效”“重启后皮肤与新增库存仍生效” |
+| 内容完整性（不单独折算） | — | 库存管理 / 补货（`src/application/inventory.ts`、`shopping.ts`、`tests/application/shopping.test.ts`、`fruit.test.ts`）；卡路里合计（`src/domain/calories.ts` + 单测）；文字做法与缺料（`src/domain/meal.ts`、`getAlmostReadyCombos`）；临期优先与过期只能损耗（`src/domain/time.ts`、`rules.md` 第 3 节）；偏爱（`favoriteRepository.ts`、`tests/domain/meal.test.ts`）；损耗（`src/application/wasteItem.ts`、E2E 损耗用例） |
+| 工程与交付 | — | `docs/requirements.md`、`architecture.md`、`layers.md`、`database.md`、`rules.md`、`decisions.md`、`dogfood.md`、`review.md`、`qa.md`；Git 历史 20+ 次提交；`npm run lint` / `typecheck` / `test` / `test:e2e`；`database/*.sql`；本 README |
+
+## 文档索引
+
+- 需求与验收：`docs/requirements.md`、`docs/rules.md`
+- 架构与分层：`docs/architecture.md`、`docs/layers.md`
+- 数据库：`docs/database.md`
+- 决策记录：`docs/decisions.md`
+- Dogfood 记录：`docs/dogfood.md`
+- 课时 9 Review：`docs/review.md`
+- 问答文档：`docs/qa.md`
+- 路线图：`plans/00-roadmap.md`
+
+## 已知限制与交付备注
+
+- 窗口边缘拖拽改变大小、拖拽标题栏移动窗口需要在 WSLg 桌面手动确认（自动化只覆盖了标题栏按钮与窗口状态）。
+- `npm run dev` 下首次触发的原生 Wayland 重启子进程会脱离 `electron-vite` 管理（继承 `ELECTRON_RENDERER_URL`，界面能加载但 HMR 行为可能不同）；做交互演示时可直接运行 `npm run build && npm start` 或打包版。
+- 打包目标为 Linux `dir`（`release/linux-unpacked/`），未生成 AppImage / deb 安装包。
+- Electron 二进制与 `.so` 运行库不随仓库提交，换环境时按“Electron 二进制与运行库准备”完成一次准备。
+- 其他已知取舍见 `docs/decisions.md`（如不做登录 / 联网菜谱 / 多批次库存等）与 `docs/review.md` 的遗留风险。

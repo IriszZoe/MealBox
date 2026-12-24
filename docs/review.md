@@ -1,0 +1,71 @@
+# 开饭盲盒（MealBox）Review 记录（课时 9）
+
+> 审查基线：提交 `d3d71be`（原生 Wayland + 无边框自绘标题栏重构）+ 本文件同批的修复与文档提交。
+> 审查范围：`src/` 全部分层、`tests/`、`database/*.sql`、`docs/`、构建与打包配置。
+> 审查方式：逐层通读代码并对照 `docs/requirements.md`、`docs/rules.md`、`docs/layers.md`；运行 `npm run lint`、`npm run typecheck`、`npm test`、`npm run test:e2e`；在 WSLg 原生 Wayland 实测窗口按钮；空库执行 SQL；打包版启动探测；按 README 在空目录从零试跑。另引入一轮外部 AI review 的 7 条窗口建议，逐条核验后决定吸收或否决。
+
+## 1. 外部 review 建议逐条结论
+
+| # | 建议 | 结论 | 处理 / 证据 |
+|---|---|---|---|
+| 1 | 启动底色固定 `#fff7ec`，深色皮肤启动会闪暖米色 | 吸收 | `src/main/index.ts` 新增 `SKIN_BACKGROUND` 映射（与 `styles.css` 各皮肤 `--bg` 一致），`createWindow` 用 `readSkin()` 取底色 |
+| 2 | WSLg 下 `maximize()` 可能仍被忽略，需要 `setBounds(workArea)` 兜底 | 实测后否决“需要兜底” | WSLg 原生 Wayland 实测：点击最大化后 bounds 从 `(170,55,1100×700)` 变为 `(0,0,1440×762)`、`isMaximized()=true`；点还原后回到原 bounds。未加兜底；已用 E2E“自绘标题栏”用例固化 |
+| 3 | Wayland 重启用 `stdio: 'ignore'` 后立即 `app.exit(0)`，子进程启动失败会导致应用直接消失 | 吸收 | 抽出 `relaunchWithWayland()`：捕获同步异常、挂 `error` 监听、检查 `child.pid`；未启动成功则不退出当前进程，继续按默认方式启动 |
+| 4 | 移除了 `center: true`，Weston 可能把窗口放到左上角 | 吸收 | 加回 `center: true`；实测初始 bounds `(170,55,1100×700)`，在 1440×810 屏幕上居中 |
+| 5 | 无边框窗口边缘拖拽改大小需实测；确认按钮被 `no-drag` 覆盖 | 部分吸收 | `.window-controls` 已设置 `-webkit-app-region: no-drag` 覆盖三个按钮，E2E 实点全部可用；**边缘拖拽改大小 / 拖标题栏移动仍需人工确认**（见第 5 节） |
+| 6 | `scheduleRepaint` 定时器只在 `closed` 清理会累积；`.vscode/` 未忽略 | 吸收 | 每次 `scheduleRepaint` 先 `clearRepaintTimers()`；`.gitignore` 增加 `.vscode/` |
+| 7 | README 占位、决策文档记录窗口决策、窗口控制无单测 | 吸收 | README 补全运行说明 / 环境变量 / SQL 导入 / 演示入口 / 评分证据索引；`docs/decisions.md` 1.16 原已记录窗口策略，本轮补充底色 / 居中 / 定时器 / 重启降级，并新增 1.17 与第 2、3 节；E2E 增加标题栏按钮真实状态用例 |
+
+## 2. 本轮自查发现并修复的问题
+
+对照 `docs/requirements.md` 逐条走查页面与用例，发现 6 处真实缺口并全部修复、补测试：
+
+| # | 问题 | 需求依据 | 修复 | 覆盖测试 |
+|---|---|---|---|---|
+| 1 | “差一点能做”的“加入补货清单”按钮是 `disabled` 占位（提示“下一课时实现”） | 4.2.7、5.1 缺料菜谱可加入补货清单 | 新增 `addMissingToShopping` 用例（按 comboId 用当前库存重算缺料，过期不算缺料，`upsertPending` 合并策略不变）；同步 `shared/types.ts`、`shared/ipc.ts`（`shopping:addMissing`）、preload、main handler、`MealPage` 按钮；仅存在缺料时显示按钮 | `tests/application/shopping.test.ts` 4 条；E2E“差一点能做：加入补货清单并在补货页标记完成” |
+| 2 | 设置页清空固定种子点击保存后，数据库里旧种子仍在（main handler 把空串当“未传”） | 4.1 空值语义、5.6 固定随机种子可空 | `SETTINGS_UPDATE` 区分字段缺失（`null`，不更新）与空串（传给 `updateSettings` 清除）；renderer 调用不变 | E2E“设置：固定种子保存后可被清空”（切走再回设置页重新读取值） |
+| 3 | 停留在库存 / 补货 / 操作记录页时点顶栏“撤销最近一次”，当前页数据不刷新 | 5.5 撤销后刷新库存、补货、记录状态 | `App.tsx` 维护 `dataVersion`，撤销成功后递增并作为 `refreshToken` 传给 `InventoryPage`、`ShoppingPage`、`LogsPage`，触发重载；`LogsPage` 加载加 `cancelled` 清理 | E2E“操作记录：在当前页使用顶栏撤销后状态即时刷新” |
+| 4 | “重新导入演示数据”后 App 皮肤变回暖阳，但设置页本地皮肤按钮选中状态仍停在旧皮肤 | 5.6 重置演示数据 | 重置成功后 `setSkin('warm_sun')` 与 `onSkinChanged('warm_sun')` 同步 | E2E“设置：重新导入演示数据后恢复默认皮肤与初始库存” |
+| 5 | 库存新增 / 编辑表单缺少“场景标签”字段 | 5.3 表单字段包含场景标签 | `ItemForm` 增加场景 chips（追剧 / 加班 / 早餐 / 待客；不提供“随便”作为可选项，旧数据已存在的“随便”原样保留），样式局部收敛在弹窗内 | E2E“库存管理：新增物品（含场景标签）并编辑”（含重开编辑验证标签保留） |
+| 6 | 水果盲盒结果卡只有换一批 / 确认吃掉，缺“损耗”入口 | 5.2、4.6 损耗入口在库存页和水果页 | `FruitPage` 结果卡增加“损耗”按钮，读取当前库存行后复用 `WasteDialog`；损耗完成后重新抽取并排除刚损耗的物品 | E2E“水果盲盒：结果卡可直接损耗并撤销” |
+
+另同步更新过时文档：`docs/architecture.md` 的 IPC 用例列表改为与 `src/shared/ipc.ts` 一致（注明 `almostReady` 随 `recommendMeal` 返回、新增 `addMissingToShopping` 与窗口控制通道）；`docs/decisions.md` 补充 1.17 并填写第 2、3 节；新增本文件与 `docs/qa.md`。
+
+## 3. 分层与契约核对
+
+- **依赖方向**：ESLint `no-restricted-imports` 通过；未发现 `domain` / `application` 引用 Electron、SQLite、React 或 Node I/O，`renderer` 只通过 `window.mealbox` 访问主进程，`preload` 无业务逻辑，`main` handler 只做参数校验与用例转发。
+- **跨层契约**：新增 `addMissingToShopping` 按约定同步了 `shared/types.ts` → `shared/ipc.ts` → `preload/index.ts` → `main/index.ts` → `renderer/pages/MealPage.tsx` 五处；事件订阅 `onWindowMaximizedChange` / `onWindowActivityChange` 均提供 cleanup，`App.tsx` 卸载时调用。
+- **错误处理**：写操作统一走 `IpcResult` 信封（`AppError` 转错误码 + 友好文案），读操作由页面 `try/catch` 兜底；`addMissingToShopping` 未知组合抛 `COMBO_NOT_FOUND`、非法 comboId 抛 `INVALID_ARGUMENT`。
+- **时间与随机**：新增用例通过注入 `clock.now()` 计算过期 / 缺料；推荐与日志继续使用注入时钟与 seed。
+
+## 4. 自动化与实测结果
+
+| 项目 | 结果 |
+|---|---|
+| `npm run lint` | 通过 |
+| `npm run typecheck` | 通过（node + web 两个 tsconfig） |
+| `npm test` | 15 个测试文件、128 条用例全部通过（新增 `tests/application/shopping.test.ts` 4 条） |
+| `npm run test:e2e` | 15 条全部通过：`tests/e2e/smoke.spec.ts` 14 条 + `tests/e2e/persistence.spec.ts` 1 条 |
+| SQL 空库还原 | 空库执行 `database/schema.sql` + `database/seed.sql`：`items 34 / inventory 34 / combos 18 / combo_items 49 / favorite_items 3 / settings 3 / shopping_list 0 / operation_logs 0`，`user_version=1` |
+| 打包 | `npm run package` 生成 `release/linux-unpacked/mealbox`（约 316 MB），无需联网下载 Electron 或 `make`（`electronDist` 指向本地 + `npmRebuild: false`） |
+| 打包版启动探测 | Playwright 启动打包二进制：应用名“开饭盲盒”、版本 `0.1.0`、`skin=warm_sun`、库存 34 条（内置 `database/` 从 app.asar 读取成功），库存表格可见 |
+| 空目录试跑 | 复制项目（排除 `node_modules` / `out` / `release` / `data` / `.git` / 测试产物）到 `/tmp/mealbox-trial`，按 README 执行 `npm ci --ignore-scripts`、准备 Electron 二进制与 `path.txt`、`ldd` 无缺失后，依次 `typecheck`、`lint`、`npm test`（128 条）、`npm run test:e2e`（15 条）、`npm run package` 全部通过 |
+
+WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来源）：
+
+- 初始：`bounds=(170,55,1100×700)`，`isMaximized=false`，按钮 aria-label“最大化”。
+- 点最大化：`bounds=(0,0,1440×762)`，`isMaximized=true`，按钮切为“还原”。
+- 点还原：`bounds=(170,55,1100×700)`，`isMaximized=false`，按钮回“最大化”。
+- 点最小化：`isMinimized=true`、`isVisible=false`；主进程恢复后 `isMinimized=false`、`isVisible=true`。
+
+## 5. 遗留风险与人工确认项
+
+- **窗口边缘拖拽改大小 / 拖标题栏移动**：自动化不模拟指针拖拽窗口边缘，需在 WSLg 桌面人工拖动确认一次（按钮点击、最大化 / 还原 / 最小化已由 E2E 覆盖）。
+- **`npm run dev` 下 Wayland 首次重启**：重启出的子进程脱离 `electron-vite` 管理（继承 `ELECTRON_RENDERER_URL`，界面可加载但 HMR 行为可能不同）；交互演示建议用 `npm run build && npm start` 或打包版。
+- **打包目标**：当前 `linux.target` 为 `dir`，未产出 AppImage / deb；打包版仅在当前 WSLg 环境验证启动。
+- **环境准备**：Electron 二进制与 `.so` 运行库依赖按 README 手工准备一次；当前离线环境访问 npm registry 正常，但访问 GitHub Releases 可能受限（本机 Electron 二进制为预置）。
+- **非 WSLg 平台**：`center`、原生 Wayland 重启等仅在 Linux / WSLg 路径验证，macOS / Windows 未在本次交付范围。
+
+## 6. 结论
+
+需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、128 条单元测试、15 条 E2E、SQL 还原、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
