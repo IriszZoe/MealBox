@@ -62,8 +62,9 @@ test('Phase 4 增强：推荐食材余量、补货状态、水果库存、记录
     await window.getByLabel('只看可撤销').check()
     await expect(rows).toHaveCount(1)
 
-    // 设置页：上次抽取 seed 填入与复制
+    // 设置页：上次抽取 seed 填入与复制（seed 与演示数据在折叠的“演示与复现”区）
     await window.locator('.nav').getByRole('button', { name: '设置' }).click()
+    await window.locator('.settings-advanced > summary').click()
     const seedCode = window.locator('.last-seed-row code')
     await expect(seedCode).toBeVisible()
     const lastSeed = (await seedCode.textContent())?.trim() ?? ''

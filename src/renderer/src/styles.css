@@ -1160,3 +1160,58 @@ body {
   font-family: inherit;
   cursor: pointer;
 }
+
+.settings-advanced > summary {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-advanced > summary::before {
+  content: '▸';
+  font-size: 13px;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+  display: inline-block;
+}
+
+.settings-advanced[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.settings-advanced-body {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.settings-subsection h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+/* 折叠态下不要继承 .page-card 的 320px 最小高度，避免大片留白 */
+.settings-advanced {
+  min-height: 0;
+  padding: 16px 24px;
+}
+
+.settings-advanced > summary {
+  outline: none;
+  border-radius: 8px;
+}
+
+.settings-advanced > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}

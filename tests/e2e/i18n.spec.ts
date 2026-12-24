@@ -23,6 +23,10 @@ test('中英文切换：界面文案切换并持久化', async () => {
     await expect(
       window.locator('.settings-page').getByRole('button', { name: 'Warm Kitchen', exact: true })
     ).toBeVisible()
+    await expect(window.locator('.settings-advanced > summary')).toContainText(
+      'Demo & reproducibility'
+    )
+    await window.locator('.settings-advanced > summary').click()
     await expect(window.getByRole('button', { name: 'Re-import demo data' })).toBeVisible()
 
     await window.locator('.nav').getByRole('button', { name: 'Stats' }).click()

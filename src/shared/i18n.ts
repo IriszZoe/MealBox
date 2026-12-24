@@ -215,6 +215,7 @@ const zh = {
   'logs.caloriesTag': '约 {calories} kcal',
 
   'settings.skinTitle': '餐桌皮肤',
+  'settings.advancedTitle': '演示与复现（固定种子 / 重置演示数据）',
   'settings.seedTitle': '固定随机种子',
   'settings.seedHelp': '留空则每次抽取随机并记录 seed；填后同输入同结果，方便演示复现。',
   'settings.seedPlaceholder': '例如 demo-1',
@@ -503,6 +504,7 @@ const en: Record<TranslationKey, string> = {
   'logs.caloriesTag': 'About {calories} kcal',
 
   'settings.skinTitle': 'Table skin',
+  'settings.advancedTitle': 'Demo & reproducibility (fixed seed / reset data)',
   'settings.seedTitle': 'Fixed random seed',
   'settings.seedHelp': 'Leave empty for random draws (seed recorded); set a value for reproducible results.',
   'settings.seedPlaceholder': 'e.g. demo-1',

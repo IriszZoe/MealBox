@@ -219,6 +219,7 @@ test('设置：固定种子保存后可被清空', async () => {
   const window = await electronApp.firstWindow()
   await window.waitForLoadState('domcontentloaded')
   await window.getByRole('button', { name: '设置' }).click()
+  await window.locator('.settings-advanced > summary').click()
   await window.locator('.settings-page .seed-input').fill('demo-seed-1')
   await window.locator('.settings-page').getByRole('button', { name: '保存' }).click()
   await expect(window.getByRole('status')).toContainText('已保存固定种子')
@@ -226,6 +227,7 @@ test('设置：固定种子保存后可被清空', async () => {
   // 切走再回来会重新挂载并从数据库读取设置，确认不是只改了本地输入框
   await window.getByRole('button', { name: '正餐盲盒' }).click()
   await window.getByRole('button', { name: '设置' }).click()
+  await window.locator('.settings-advanced > summary').click()
   await expect(window.locator('.settings-page .seed-input')).toHaveValue('demo-seed-1')
 
   await window.locator('.settings-page .seed-input').fill('')
@@ -234,6 +236,7 @@ test('设置：固定种子保存后可被清空', async () => {
 
   await window.getByRole('button', { name: '正餐盲盒' }).click()
   await window.getByRole('button', { name: '设置' }).click()
+  await window.locator('.settings-advanced > summary').click()
   await expect(window.locator('.settings-page .seed-input')).toHaveValue('')
 })
 

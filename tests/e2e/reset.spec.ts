@@ -25,6 +25,7 @@ test('重新导入演示数据后恢复默认皮肤并清掉新增物品', async
     await expect(window.getByRole('status')).toContainText('已新增物品')
 
     await window.getByRole('button', { name: '设置' }).click()
+    await window.locator('.settings-advanced > summary').click()
     window.once('dialog', (dialogEvent) => void dialogEvent.accept())
     await window.locator('.settings-page').getByRole('button', { name: '重新导入演示数据' }).click()
     await expect(window.getByRole('status')).toContainText('已重新导入演示数据')

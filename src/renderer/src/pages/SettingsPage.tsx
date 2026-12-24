@@ -119,44 +119,49 @@ export function SettingsPage({
         </div>
       </section>
 
-      <section className="page-card">
-        <h3>{t('settings.seedTitle')}</h3>
-        <p className="placeholder">{t('settings.seedHelp')}</p>
-        <div className="scene-row">
-          <input
-            type="text"
-            className="seed-input"
-            placeholder={t('settings.seedPlaceholder')}
-            value={fixedSeed}
-            onChange={(event) => setFixedSeed(event.target.value)}
-          />
-          <button type="button" className="primary-button" disabled={savingSeed} onClick={() => void saveSeed()}>
-            {savingSeed ? t('settings.saving') : t('settings.save')}
-          </button>
-        </div>
-        {info?.lastSeed && (
-          <div className="scene-row last-seed-row">
-            <span className="placeholder">
-              {t('settings.lastSeed')}
-              <code>{info.lastSeed}</code>
-            </span>
-            <button type="button" onClick={() => setFixedSeed(info.lastSeed ?? '')}>
-              {t('settings.fill')}
-            </button>
-            <button type="button" onClick={() => void copyLastSeed()}>
-              {t('settings.copy')}
-            </button>
-          </div>
-        )}
-      </section>
+      <details className="page-card settings-advanced">
+        <summary>{t('settings.advancedTitle')}</summary>
+        <div className="settings-advanced-body">
+          <section className="settings-subsection">
+            <h3>{t('settings.seedTitle')}</h3>
+            <p className="placeholder">{t('settings.seedHelp')}</p>
+            <div className="scene-row">
+              <input
+                type="text"
+                className="seed-input"
+                placeholder={t('settings.seedPlaceholder')}
+                value={fixedSeed}
+                onChange={(event) => setFixedSeed(event.target.value)}
+              />
+              <button type="button" className="primary-button" disabled={savingSeed} onClick={() => void saveSeed()}>
+                {savingSeed ? t('settings.saving') : t('settings.save')}
+              </button>
+            </div>
+            {info?.lastSeed && (
+              <div className="scene-row last-seed-row">
+                <span className="placeholder">
+                  {t('settings.lastSeed')}
+                  <code>{info.lastSeed}</code>
+                </span>
+                <button type="button" onClick={() => setFixedSeed(info.lastSeed ?? '')}>
+                  {t('settings.fill')}
+                </button>
+                <button type="button" onClick={() => void copyLastSeed()}>
+                  {t('settings.copy')}
+                </button>
+              </div>
+            )}
+          </section>
 
-      <section className="page-card">
-        <h3>{t('settings.demoTitle')}</h3>
-        <p className="placeholder">{t('settings.demoHelp')}</p>
-        <button type="button" disabled={resetting} onClick={() => void resetDemo()}>
-          {resetting ? t('settings.resetting') : t('settings.demoReset')}
-        </button>
-      </section>
+          <section className="settings-subsection">
+            <h3>{t('settings.demoTitle')}</h3>
+            <p className="placeholder">{t('settings.demoHelp')}</p>
+            <button type="button" disabled={resetting} onClick={() => void resetDemo()}>
+              {resetting ? t('settings.resetting') : t('settings.demoReset')}
+            </button>
+          </section>
+        </div>
+      </details>
 
       <section className="page-card">
         <h3>{t('settings.aboutTitle')}</h3>
