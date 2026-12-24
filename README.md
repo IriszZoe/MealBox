@@ -104,11 +104,15 @@ npm run package
 
 ### WSLg 任务栏图标
 
-应用内置餐桌主题图标（源文件 `build/icon.svg`，多尺寸 PNG 在 `build/icons/`），打包版启动后窗口与任务栏使用该图标。若 WSLg 任务栏仍显示默认 Linux 图标，可安装桌面入口（Wayland 下应用 `app_id` 为 `mealbox`，脚本写入 `~/.local/share/applications/mealbox.desktop` 与 hicolor 图标，让 WSLg 按 `mealbox` 匹配图标）：
+应用内置餐桌主题图标（源文件 `build/icon.svg`，多尺寸 PNG 在 `build/icons/`），打包版窗口会设置该图标（XWayland / X11 下直接通过窗口图标生效）。
+
+在原生 Wayland 下，WSLg 的 `app_list_monitor_thread` 只监听 `/usr/share/applications`（以及 snap 目录），不扫描 `~/.local/share/applications`；任务栏图标按窗口 `app_id` 匹配桌面入口文件名（当前 `app_id` 为 `mealbox`，因此入口必须是 `mealbox.desktop`）。需要以 root 安装系统级桌面入口与图标：
 
 ```bash
-bash scripts/install-wslg-entry.sh
+sudo bash scripts/install-wslg-entry.sh
 ```
+
+脚本会写入 `/usr/share/applications/mealbox.desktop`、各尺寸 `/usr/share/icons/hicolor/*/apps/mealbox.png` 与 `/usr/share/pixmaps/mealbox.png`。WSLg 会监听 `/usr/share/applications` 变更并加载图标；如任务栏未立即刷新，关闭后重新打开 MealBox 窗口即可。
 
 ## 环境变量
 
