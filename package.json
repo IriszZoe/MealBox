@@ -52,8 +52,15 @@
       ".env",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
     "linux": {
-      "target": "dir"
+      "target": "dir",
+      "icon": "build/icons"
     }
   }
 }

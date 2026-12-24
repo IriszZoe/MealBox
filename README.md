@@ -102,6 +102,14 @@ npm run package
 
 > 在 WSLg 下首次启动会自动检测 `WAYLAND_DISPLAY`，并以 `--ozone-platform=wayland` 重启自身一次以启用原生 Wayland 渲染；E2E 与已带该参数启动的场景不会重复重启。设置 `MEALBOX_DISABLE_WAYLAND=1` 可禁用该行为。
 
+### WSLg 任务栏图标
+
+应用内置餐桌主题图标（源文件 `build/icon.svg`，多尺寸 PNG 在 `build/icons/`），打包版启动后窗口与任务栏使用该图标。若 WSLg 任务栏仍显示默认 Linux 图标，可安装桌面入口（Wayland 下应用 `app_id` 为 `mealbox`，脚本写入 `~/.local/share/applications/mealbox.desktop` 与 hicolor 图标，让 WSLg 按 `mealbox` 匹配图标）：
+
+```bash
+bash scripts/install-wslg-entry.sh
+```
+
 ## 环境变量
 
 | 变量 | 默认值 | 说明 |

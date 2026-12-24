@@ -157,6 +157,13 @@ function readSkin(): AppInfo['skin'] {
   return getSettings(repos.settings).skin
 }
 
+/** 应用图标：开发态读项目 build/icon.png，打包态由 extraResources 复制到 resources/icon.png */
+function resolveAppIcon(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'icon.png')
+    : join(app.getAppPath(), 'build/icon.png')
+}
+
 function requireRepos(): Repositories {
   if (!repos) throw new Error('应用尚未完成初始化')
   return repos
@@ -365,6 +372,7 @@ function createWindow(): void {
     frame: false,
     show: false,
     title: `${APP_NAME}（MealBox）`,
+    icon: resolveAppIcon(),
     backgroundColor: SKIN_BACKGROUNDS[readSkin()],
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
