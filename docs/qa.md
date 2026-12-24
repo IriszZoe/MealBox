@@ -96,14 +96,14 @@ AI 在 Web / TS 生态生成质量高；Playwright 原生支持 Electron E2E；V
 
 **Q22：皮肤为什么都是暖色系？启动底色怎么跟皮肤一致？**
 
-三套皮肤（暖阳厨房、清新餐桌、深夜食堂）均暖色系，避免纯黑冷色削弱食欲感（`docs/decisions.md` 1.6）。皮肤持久化在 `settings`；main 的 `SKIN_BACKGROUNDS` 与 `styles.css` 中 `.app` 的 `--bg` 一一对应，`createWindow` 用 `readSkin()` 取启动底色，避免深色皮肤启动时先闪暖米色。过期行、过期 / 今天到期标签与错误提示使用皮肤语义变量（`--danger-*` / `--today-*`），深夜食堂为暗红棕底配浅色文字，避免亮底浅字看不清。
+三套皮肤（暖阳厨房、清新餐桌、深夜食堂）均暖色系，避免纯黑冷色削弱食欲感（`docs/decisions.md` 1.6）。皮肤持久化在 `settings`；main 的 `SKIN_BACKGROUNDS` 与 `styles.css` 中 `.app` 的 `--bg` 一一对应，`createWindow` 用 `readSkin()` 取启动底色，避免深色皮肤启动时先闪暖米色。顶栏“皮肤：xxx”徽章与设置页共用同一份皮肤状态，点击徽章展开下拉菜单即可切换并持久化。过期行、过期 / 今天到期标签与错误提示使用皮肤语义变量（`--danger-*` / `--today-*`），深夜食堂为暗红棕底配浅色文字，避免亮底浅字看不清。
 
 ## 五、测试、Review 与打包
 
 **Q23：自动化测试怎么分布？各有多少条？**
 
 - Vitest（`tests/domain`、`tests/application`、`tests/infrastructure`）：15 个文件 129 条用例，覆盖推荐 / 抽取 / 卡路里 / 临期 / 撤销 payload 纯函数，事务与仓储（临时 SQLite），推荐 / 消耗 / 彩蛋 / 水果 / 损耗 / 设置 / 补货用例，以及皮肤底色与 CSS 一致性校验。
-- Playwright Electron E2E（`tests/e2e`）：15 条。`smoke.spec.ts` 13 条覆盖启动、正餐推荐 / 换一批 / 确认 + 彩蛋 + 撤销、水果抽取 / 确认 / 损耗、库存损耗与新增编辑（场景标签）、皮肤、标题栏按钮、固定种子、加入补货、操作记录页内撤销即时刷新；`persistence.spec.ts` 1 条用同一数据库重启验证皮肤与新增库存持久化；`reset.spec.ts` 1 条用独立临时库验证重新导入演示数据（皮肤与新增物品还原），不再依赖 smoke 用例顺序。
+- Playwright Electron E2E（`tests/e2e`）：16 条。`smoke.spec.ts` 14 条覆盖启动、正餐推荐 / 换一批 / 确认 + 彩蛋 + 撤销、水果抽取 / 确认 / 损耗、库存损耗与新增编辑（场景标签）、皮肤（设置页与顶栏徽章）、标题栏按钮、固定种子、加入补货、操作记录页内撤销即时刷新；`persistence.spec.ts` 1 条用同一数据库重启验证皮肤与新增库存持久化；`reset.spec.ts` 1 条用独立临时库验证重新导入演示数据（皮肤与新增物品还原），不再依赖 smoke 用例顺序。
 - 另有 lint、typecheck、SQL 空库还原、打包版启动探测、空目录试跑（见 `docs/review.md` 第 4、7 节）。
 
 **Q24：课时 9 的 review 发现了什么？**
@@ -112,7 +112,7 @@ AI 在 Web / TS 生态生成质量高；Playwright 原生支持 Electron E2E；V
 
 **Q25：怎么打包？空目录试跑结论是什么？**
 
-`npm run package` 用 electron-builder 打成 `release/linux-unpacked/mealbox`（Linux dir 目标）。`package.json` 的 `build` 配置了 `electronDist: node_modules/electron/dist` 与 `npmRebuild: false`，不联网下载 Electron、也不需要 `make`（better-sqlite3 为 N-API 预编译）。打包版经启动探测可正常读取内置 `database/` 并载入 34 条演示库存。空目录试跑：按 README 复制项目后 `npm ci --ignore-scripts` + 准备 Electron，依次通过 typecheck / lint / 128 条单测 / 15 条 E2E / 打包（见 `docs/review.md` 第 4 节）；二次 review 后本地复跑 129 条单测与 15 条 E2E 通过（第 7 节）。
+`npm run package` 用 electron-builder 打成 `release/linux-unpacked/mealbox`（Linux dir 目标）。`package.json` 的 `build` 配置了 `electronDist: node_modules/electron/dist` 与 `npmRebuild: false`，不联网下载 Electron、也不需要 `make`（better-sqlite3 为 N-API 预编译）。打包版经启动探测可正常读取内置 `database/` 并载入 34 条演示库存。空目录试跑：按 README 复制项目后 `npm ci --ignore-scripts` + 准备 Electron，依次通过 typecheck / lint / 128 条单测 / 15 条 E2E / 打包（见 `docs/review.md` 第 4 节）；二次 review 后本地复跑 129 条单测与 15 条 E2E 通过，交付走查补顶栏皮肤切换用例后 E2E 为 16 条（第 7 节）。
 
 ## 六、交付与评分
 

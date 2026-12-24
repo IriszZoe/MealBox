@@ -45,7 +45,7 @@
 | `npm run lint` | 通过 |
 | `npm run typecheck` | 通过（node + web 两个 tsconfig） |
 | `npm test` | 15 个测试文件、129 条用例全部通过（新增 `tests/application/shopping.test.ts` 4 条；皮肤底色 CSS 一致性 1 条） |
-| `npm run test:e2e` | 15 条全部通过：`tests/e2e/smoke.spec.ts` 13 条 + `tests/e2e/persistence.spec.ts` 1 条 + `tests/e2e/reset.spec.ts` 1 条（首轮交付时为 smoke 14 条，二次 review 后重置用例拆出，见第 7 节） |
+| `npm run test:e2e` | 16 条全部通过：`tests/e2e/smoke.spec.ts` 14 条 + `tests/e2e/persistence.spec.ts` 1 条 + `tests/e2e/reset.spec.ts` 1 条（首轮交付时为 smoke 14 条，二次 review 拆出重置用例，交付走查又补顶栏皮肤切换用例，见第 7 节） |
 | SQL 空库还原 | 空库执行 `database/schema.sql` + `database/seed.sql`：`items 34 / inventory 34 / combos 18 / combo_items 49 / favorite_items 3 / settings 3 / shopping_list 0 / operation_logs 0`，`user_version=1` |
 | 打包 | `npm run package` 生成 `release/linux-unpacked/mealbox`（约 316 MB），无需联网下载 Electron 或 `make`（`electronDist` 指向本地 + `npmRebuild: false`） |
 | 打包版启动探测 | Playwright 启动打包二进制：应用名“开饭盲盒”、版本 `0.1.0`、`skin=warm_sun`、库存 34 条（内置 `database/` 从 app.asar 读取成功），库存表格可见 |
@@ -68,7 +68,7 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 
 ## 6. 结论
 
-需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、129 条单元测试、15 条 E2E、SQL 还原、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
+需求 4.x / 5.x 的功能点、UI 交互、错误处理与文档约定已对齐；跨层契约同步完整，静态检查、129 条单元测试、16 条 E2E、SQL 还原、打包版启动与空目录试跑全部通过。除第 5 节列出的人工确认项与平台限制外，无阻塞交付的问题。
 
 ## 7. 二次 Review 跟进（交付后复查）
 
@@ -84,3 +84,5 @@ WSLg 原生 Wayland 窗口实测记录（自绘标题栏与 8 节 E2E 用例来�
 | `SETTINGS_UPDATE` 非字符串字段静默当缺失；E2E 依赖原生 `confirm()` | 接受现状 | 调用来自受控 preload，类型宽松可接受；原生 confirm 若将来改为自定义弹窗需同步调整 E2E（记录备查） |
 
 二次 review 后复跑结果：`npm run lint`、`npm run typecheck`、`npm test`（129 条）、`npm run test:e2e`（15 条：smoke 13 + persistence 1 + reset 1）、`npm run package` 均通过；普通启动（不带 ozone 参数）实测父进程正常退出、原生 Wayland 子进程正常运行。
+
+交付走查补充：①顶栏“皮肤：xxx”徽章改为可点击下拉切换（与设置页共用 `skin` 状态并持久化，新增 E2E“顶栏皮肤徽章：点击即可切换皮肤并与设置页同步”）；②深夜食堂皮肤下过期行 / 过期标签 / 今天到期标签 / 错误提示条改为皮肤语义色变量，修复浅粉底配浅色文字看不清的问题（记录见 `docs/dogfood.md`）。当前单元测试 129 条，E2E 16 条（smoke 14 + persistence 1 + reset 1）。

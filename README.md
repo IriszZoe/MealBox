@@ -12,7 +12,7 @@
 - **库存管理**：食材 / 零食 / 水果三分类；新增 / 编辑（含场景标签）、临期 / 今天到期 / 已过期 / 低库存标签、偏爱星标、损耗弹窗。
 - **补货清单**：待补货 / 已完成两个 Tab；来源区分“缺料 / 低库存”；标记完成不物理删除。
 - **操作记录与撤销**：正餐 / 彩蛋 / 水果 / 损耗统一写日志；顶栏“撤销最近一次”回滚库存与补货变更，当前打开的操作记录、库存、补货页即时刷新。
-- **餐桌皮肤**：暖阳厨房 / 清新餐桌 / 深夜食堂三套暖色系，即时生效并持久化；窗口启动底色跟随皮肤。
+- **餐桌皮肤**：暖阳厨房 / 清新餐桌 / 深夜食堂三套暖色系，顶栏皮肤徽章与设置页均可即时切换并持久化；窗口启动底色跟随皮肤。
 - **固定随机种子**：填入后同输入同结果（便于演示复现），留空则每次随机并把 seed 记入推荐结果与操作日志。
 - **内置演示数据**：34 个物品、18 个组合（12 个菜谱 + 6 个零食 / 水果组合）及预埋的临期、过期、缺货、低库存场景；“重新导入演示数据”可从设置页恢复。
 - **WSLg 适配**：自动切原生 Wayland（`--ozone-platform=wayland`）、无边框窗口 + 应用内自绘标题栏、统一光标大小、失焦 / 最小化恢复输入。
@@ -140,7 +140,7 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 | `npm run lint` | ESLint 检查（含分层 import 限制：`src/domain` / `src/application` / `src/renderer` 等） |
 | `npm run typecheck` | `tsc --noEmit` 检查 node 侧与 web 侧两个工程 |
 | `npm test` | Vitest 单元测试：15 个测试文件、129 条用例（domain / application / infrastructure） |
-| `npm run test:e2e` | 先构建再运行 Playwright Electron 端到端测试：15 条（`smoke.spec.ts` 13 条 + `persistence.spec.ts` 1 条 + `reset.spec.ts` 1 条），需要 WSLg 图形会话 |
+| `npm run test:e2e` | 先构建再运行 Playwright Electron 端到端测试：16 条（`smoke.spec.ts` 14 条 + `persistence.spec.ts` 1 条 + `reset.spec.ts` 1 条），需要 WSLg 图形会话 |
 | `npm run package` | 构建并打包 Linux 解包目录到 `release/linux-unpacked/mealbox`；`build` 配置了 `electronDist` 指向本地 `node_modules/electron/dist` 且 `npmRebuild: false`，不依赖网络下载 Electron，也不需要 `make` |
 | `npm run dist` | 同 `electron-builder`（当前 `linux.target` 为 `dir`，输出与 `package` 相同的解包目录） |
 
@@ -163,7 +163,7 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 5. 补货清单：查看“待补货”（含来源：缺料 / 低库存）→ 点“标记完成” → 切到“已完成”Tab（不物理删除）。
 6. 顶栏点“撤销最近一次”：Toast 提示库存已恢复；停在当前页面（或进操作记录页）可看到最新日志状态即时变为“已撤销”。
 7. 操作记录页：查看正餐 / 彩蛋 / 水果 / 损耗日志、备注与“可撤销 / 已撤销”状态。
-8. 设置页：切换三套皮肤即时生效；填固定种子并保存（切走再回到设置页仍保留），清空保存后恢复随机；点“重新导入演示数据”确认后皮肤与库存恢复初始状态。关闭并重新启动应用，皮肤与新增 / 修改的库存仍保留。
+8. 顶栏点击“皮肤：xxx”徽章可直接切换三套皮肤（设置页按钮同步）；设置页可填固定种子并保存（切走再回到设置页仍保留），清空保存后恢复随机；点“重新导入演示数据”确认后皮肤与库存恢复初始状态。关闭并重新启动应用，皮肤与新增 / 修改的库存仍保留。
 
 ## 评分证据索引
 
@@ -173,7 +173,7 @@ node -e "const fs=require('fs');const Database=require('better-sqlite3');const d
 | 餐后彩蛋 | 1 | `src/application/recommendSnack.ts`、`confirmSnack.ts`；`tests/application/snack.test.ts`；E2E“正餐盲盒：确认做菜扣库存弹彩蛋，彩蛋可换一批与确认吃掉，可撤销” |
 | 水果盲盒 | 1 | `src/application/pickFruit.ts`、`confirmFruit.ts`；`tests/application/fruit.test.ts`；E2E“水果盲盒：抽取、确认吃掉并撤销”“水果盲盒：结果卡可直接损耗并撤销” |
 | 操作记录与撤销 | 1 | `src/application/logs.ts`、`undoLast.ts`；`src/domain/undoPayload.ts`；`tests/application/consume.test.ts` 撤销用例；E2E“操作记录：在当前页使用顶栏撤销后状态即时刷新” |
-| 餐桌皮肤切换 | 1 | `src/renderer/src/styles.css`、`src/main/index.ts`（`SKIN_BACKGROUND`）；`tests/application/settings.test.ts`；E2E“设置：切换皮肤即时生效”“重启后皮肤与新增库存仍生效” |
+| 餐桌皮肤切换 | 1 | `src/renderer/src/styles.css`、`src/main/index.ts`（`SKIN_BACKGROUNDS`）、`src/renderer/src/App.tsx`（顶栏皮肤下拉）；`tests/application/settings.test.ts`；E2E“设置：切换皮肤即时生效”“顶栏皮肤徽章：点击即可切换皮肤并与设置页同步”“重启后皮肤与新增库存仍生效” |
 | 内容完整性（不单独折算） | — | 库存管理 / 补货（`src/application/inventory.ts`、`shopping.ts`、`tests/application/shopping.test.ts`、`fruit.test.ts`）；卡路里合计（`src/domain/calories.ts` + 单测）；文字做法与缺料（`src/domain/meal.ts`、`getAlmostReadyCombos`）；临期优先与过期只能损耗（`src/domain/time.ts`、`rules.md` 第 3 节）；偏爱（`favoriteRepository.ts`、`tests/domain/meal.test.ts`）；损耗（`src/application/wasteItem.ts`、E2E 损耗用例） |
 | 工程与交付 | — | `docs/requirements.md`、`architecture.md`、`layers.md`、`database.md`、`rules.md`、`decisions.md`、`dogfood.md`、`review.md`、`qa.md`；Git 历史 20+ 次提交；`npm run lint` / `typecheck` / `test` / `test:e2e`；`database/*.sql`；本 README |
 
