@@ -96,7 +96,7 @@ AI 在 Web / TS 生态生成质量高；Playwright 原生支持 Electron E2E；V
 
 **Q22：皮肤为什么都是暖色系？启动底色怎么跟皮肤一致？**
 
-三套皮肤（暖阳厨房、清新餐桌、深夜食堂）均暖色系，避免纯黑冷色削弱食欲感（`docs/decisions.md` 1.6）。皮肤持久化在 `settings`；main 的 `SKIN_BACKGROUND` 与 `styles.css` 中 `.app` 的 `--bg` 一一对应，`createWindow` 用 `readSkin()` 取启动底色，避免深色皮肤启动时先闪暖米色。
+三套皮肤（暖阳厨房、清新餐桌、深夜食堂）均暖色系，避免纯黑冷色削弱食欲感（`docs/decisions.md` 1.6）。皮肤持久化在 `settings`；main 的 `SKIN_BACKGROUNDS` 与 `styles.css` 中 `.app` 的 `--bg` 一一对应，`createWindow` 用 `readSkin()` 取启动底色，避免深色皮肤启动时先闪暖米色。过期行、过期 / 今天到期标签与错误提示使用皮肤语义变量（`--danger-*` / `--today-*`），深夜食堂为暗红棕底配浅色文字，避免亮底浅字看不清。
 
 ## 五、测试、Review 与打包
 

@@ -24,6 +24,11 @@ body {
   --border: #f0d4b2;
   --text: #4a2f1b;
   --text-muted: #8a6a4f;
+  --danger-bg: #fde8e8;
+  --danger-text: #a33a3a;
+  --danger-row-bg: #fdeeee;
+  --today-bg: #fdeacc;
+  --today-text: #a3660f;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -114,6 +119,11 @@ body {
   --border: #5a4633;
   --text: #f8e7d2;
   --text-muted: #c9ab88;
+  --danger-bg: #5a3330;
+  --danger-text: #ffb8b0;
+  --danger-row-bg: #4a2e29;
+  --today-bg: #5a4326;
+  --today-text: #ffd28a;
 }
 
 .sidebar {
@@ -312,8 +322,8 @@ body {
 }
 
 .hint-bar.error {
-  background: #fde8e8;
-  color: #a33a3a;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 .recommend-card {
@@ -462,8 +472,8 @@ body {
 }
 
 .expired-tag {
-  background: #fde8e8;
-  color: #a33a3a;
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 .almost-item button {
@@ -575,7 +585,7 @@ body {
 }
 
 .inventory-table .row-expired td {
-  background: #fdeeee;
+  background: var(--danger-row-bg);
 }
 
 .status-tags {
@@ -596,8 +606,8 @@ body {
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 12px;
-  background: #fdeacc;
-  color: #a3660f;
+  background: var(--today-bg);
+  color: var(--today-text);
   font-weight: 600;
 }
 
