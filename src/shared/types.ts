@@ -220,6 +220,22 @@ export interface WasteResult {
   lowStock: LowStockView[]
 }
 
+/** 一键损耗全部过期：一次事务写一条多物品 waste 日志，可撤销 */
+export interface WasteExpiredResult {
+  count: number
+  names: string[]
+  lowStock: LowStockView[]
+}
+
+/** 顶栏提醒徽章：已过期 / 今天到期 / 临期 / 低库存（只含仍有库存的物品名） */
+export interface AlertsView {
+  expired: string[]
+  today: string[]
+  nearExpiry: string[]
+  lowStock: string[]
+  total: number
+}
+
 export type ExpiryStatusView = 'expired' | 'today' | 'near' | 'ok' | null
 
 export interface InventoryRowView extends InventoryItem {
@@ -258,6 +274,13 @@ export interface OperationLogView {
   note: string | null
   createdAt: string
   undone: boolean
+}
+
+/** 顶栏撤销摘要：最近一条未撤销日志的 id、类型与摘要（不提供任选一条撤销） */
+export interface UndoPreview {
+  logId: number
+  opType: OpType
+  summary: string
 }
 
 export interface UpdateSettingsInput {

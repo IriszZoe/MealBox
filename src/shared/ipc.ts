@@ -1,5 +1,6 @@
 import type {
   AddMissingToShoppingResult,
+  AlertsView,
   AppInfo,
   ConfirmConsumeInput,
   ConfirmConsumeResult,
@@ -15,9 +16,11 @@ import type {
   RecommendSnackInput,
   RecommendSnackResponse,
   ShoppingListResponse,
+  UndoPreview,
   UndoResult,
   UpdateSettingsInput,
   UpsertItemInput,
+  WasteExpiredResult,
   WasteItemInput,
   WasteResult,
   Settings
@@ -33,14 +36,16 @@ export const IPC = {
   FRUIT_PICK: 'fruit:pick',
   FRUIT_CONFIRM: 'fruit:confirm',
   WASTE_ITEM: 'waste:item',
+  WASTE_EXPIRED: 'waste:expired',
   INVENTORY_LIST: 'inventory:list',
+  INVENTORY_ALERTS: 'inventory:alerts',
   ITEM_UPSERT: 'item:upsert',
   FAVORITE_TOGGLE: 'favorite:toggle',
   SHOPPING_LIST: 'shopping:list',
   SHOPPING_MARK_DONE: 'shopping:markDone',
   SHOPPING_ADD_MISSING: 'shopping:addMissing',
   LOGS_LIST: 'logs:list',
-  LOGS_HAS_UNDOABLE: 'logs:hasUndoable',
+  LOGS_UNDO_PREVIEW: 'logs:undoPreview',
   SETTINGS_GET: 'settings:get',
   SETTINGS_UPDATE: 'settings:update',
   DEMO_RESET: 'demo:reset',
@@ -67,14 +72,16 @@ export interface MealBoxApi {
   pickFruit(input: PickFruitInput): Promise<PickFruitResponse>
   confirmFruit(input: ConfirmFruitInput): Promise<IpcResult<ConfirmFruitResult>>
   wasteItem(input: WasteItemInput): Promise<IpcResult<WasteResult>>
+  wasteExpired(): Promise<IpcResult<WasteExpiredResult>>
   getInventory(): Promise<InventoryRowView[]>
+  getAlerts(): Promise<AlertsView>
   upsertItem(input: UpsertItemInput): Promise<IpcResult<{ itemId: number }>>
   toggleFavorite(itemId: number): Promise<IpcResult<{ favorite: boolean }>>
   getShoppingList(): Promise<ShoppingListResponse>
   markShoppingDone(id: number): Promise<IpcResult<null>>
   addMissingToShopping(comboId: number): Promise<IpcResult<AddMissingToShoppingResult>>
   getOperationLogs(includeUndone: boolean): Promise<OperationLogView[]>
-  hasUndoable(): Promise<boolean>
+  getUndoPreview(): Promise<UndoPreview | null>
   getSettings(): Promise<Settings>
   updateSettings(input: UpdateSettingsInput): Promise<IpcResult<null>>
   resetDemoData(): Promise<IpcResult<null>>

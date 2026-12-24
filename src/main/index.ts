@@ -12,10 +12,10 @@ import { recommendSnack } from '@application/recommendSnack'
 import { undoLast } from '@application/undoLast'
 import { pickFruit } from '@application/pickFruit'
 import { confirmFruit } from '@application/confirmFruit'
-import { wasteItem } from '@application/wasteItem'
-import { getInventory, upsertItem, toggleFavorite } from '@application/inventory'
+import { wasteItem, wasteExpired } from '@application/wasteItem'
+import { getInventory, getAlerts, upsertItem, toggleFavorite } from '@application/inventory'
 import { getShoppingList, markShoppingDone, addMissingToShopping } from '@application/shopping'
-import { getOperationLogs, hasUndoable } from '@application/logs'
+import { getOperationLogs, getUndoPreview } from '@application/logs'
 import { updateSettings } from '@application/updateSettings'
 import { resetDemoData } from '@application/resetDemoData'
 import { AppError, ErrorCodes, friendlyMessage } from '@shared/errors'
@@ -287,6 +287,12 @@ function registerIpcHandlers(clock: Clock): void {
 
   ipcMain.handle(IPC.INVENTORY_LIST, () => getInventory({ repos: requireRepos(), clock }))
 
+  ipcMain.handle(IPC.WASTE_EXPIRED, () =>
+    wrap(() => wasteExpired({ repos: requireRepos(), clock }))
+  )
+
+  ipcMain.handle(IPC.INVENTORY_ALERTS, () => getAlerts({ repos: requireRepos(), clock }))
+
   ipcMain.handle(IPC.ITEM_UPSERT, (_event, input: unknown) =>
     wrap(() => ({ itemId: upsertItem({ repos: requireRepos(), clock }, parseUpsertItem(input)) }))
   )
@@ -325,7 +331,7 @@ function registerIpcHandlers(clock: Clock): void {
     getOperationLogs({ repos: requireRepos(), clock }, includeUndone === true)
   )
 
-  ipcMain.handle(IPC.LOGS_HAS_UNDOABLE, () => hasUndoable(requireRepos()))
+  ipcMain.handle(IPC.LOGS_UNDO_PREVIEW, () => getUndoPreview(requireRepos()))
 
   ipcMain.handle(IPC.SETTINGS_GET, () => getSettings(requireRepos().settings))
 

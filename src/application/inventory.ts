@@ -1,4 +1,4 @@
-import type { InventoryRowView, UpsertItemInput } from '@shared/types'
+import type { AlertsView, InventoryRowView, UpsertItemInput } from '@shared/types'
 import { ITEM_CATEGORIES, SCENES, type Scene } from '@shared/constants'
 import { getExpiryStatus } from '@domain/time'
 import { AppError, ErrorCodes } from '@shared/errors'
@@ -58,6 +58,30 @@ export function upsertItem(
       minQuantity: input.minQuantity
     })
   )
+}
+
+/** 顶栏提醒徽章：只统计仍有库存的物品（已过期 / 今天到期 / 临期 / 低库存） */
+export function getAlerts(deps: { repos: Repositories; clock: Clock }): AlertsView {
+  const now = deps.clock.now()
+  const expired: string[] = []
+  const today: string[] = []
+  const nearExpiry: string[] = []
+  const lowStock: string[] = []
+  for (const row of deps.repos.inventory.listInventory()) {
+    if (row.quantity <= 0) continue
+    const status = getExpiryStatus(row.expireDate, now)
+    if (status === 'expired') expired.push(row.name)
+    else if (status === 'today') today.push(row.name)
+    else if (status === 'near') nearExpiry.push(row.name)
+    if (row.quantity < row.minQuantity) lowStock.push(row.name)
+  }
+  return {
+    expired,
+    today,
+    nearExpiry,
+    lowStock,
+    total: expired.length + today.length + nearExpiry.length + lowStock.length
+  }
 }
 
 /** 偏爱星标切换（需求 4.9），返回切换后是否为偏爱；物品不存在时抛 ITEM_NOT_FOUND */

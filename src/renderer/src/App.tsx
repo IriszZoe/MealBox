@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { APP_NAME, APP_SLOGAN, SKINS, type SkinId } from '@shared/constants'
-import type { AppInfo } from '@shared/types'
+import type { AlertsView, AppInfo, UndoPreview } from '@shared/types'
 import { MealPage } from './pages/MealPage'
 import { FruitPage } from './pages/FruitPage'
 import { InventoryPage } from './pages/InventoryPage'
@@ -26,7 +26,14 @@ function App(): React.JSX.Element {
   const [info, setInfo] = useState<AppInfo | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [undoing, setUndoing] = useState(false)
-  const [canUndo, setCanUndo] = useState(false)
+  const [undoPreview, setUndoPreview] = useState<UndoPreview | null>(null)
+  const [alerts, setAlerts] = useState<AlertsView>({
+    expired: [],
+    today: [],
+    nearExpiry: [],
+    lowStock: [],
+    total: 0
+  })
   const [maximized, setMaximized] = useState(false)
   const [windowActive, setWindowActive] = useState(true)
   /** 顶栏撤销成功后递增，通知当前打开的库存 / 补货 / 记录页刷新（需求 5.5） */
@@ -41,25 +48,35 @@ function App(): React.JSX.Element {
     toastTimer.current = window.setTimeout(() => setToast(null), 2600)
   }, [])
 
-  const refreshCanUndo = useCallback(async () => {
+  const refreshUndoPreview = useCallback(async () => {
     try {
-      setCanUndo(await window.mealbox.hasUndoable())
+      setUndoPreview(await window.mealbox.getUndoPreview())
+    } catch {
+      // 查询失败保留当前状态
+    }
+  }, [])
+
+  const refreshAlerts = useCallback(async () => {
+    try {
+      setAlerts(await window.mealbox.getAlerts())
     } catch {
       // 查询失败保留当前状态
     }
   }, [])
 
   useEffect(() => {
-    void refreshCanUndo()
-  }, [refreshCanUndo])
+    void refreshUndoPreview()
+    void refreshAlerts()
+  }, [refreshAlerts, refreshUndoPreview])
 
-  // 各页面消耗 / 损耗 / 重置后回调：刷新顶栏撤销可用状态
+  // 各页面消耗 / 损耗 / 重置后回调：刷新顶栏撤销摘要与提醒徽章
   const handleDataChanged = useCallback(() => {
-    void refreshCanUndo()
-  }, [refreshCanUndo])
+    void refreshUndoPreview()
+    void refreshAlerts()
+  }, [refreshAlerts, refreshUndoPreview])
 
   const undoLast = useCallback(async () => {
-    if (undoing || !canUndo) return
+    if (undoing || undoPreview === null) return
     setUndoing(true)
     try {
       const res = await window.mealbox.undoLast()
@@ -69,9 +86,10 @@ function App(): React.JSX.Element {
       showToast('撤销失败，请稍后再试')
     } finally {
       setUndoing(false)
-      void refreshCanUndo()
+      void refreshUndoPreview()
+      void refreshAlerts()
     }
-  }, [canUndo, refreshCanUndo, showToast, undoing])
+  }, [refreshAlerts, refreshUndoPreview, showToast, undoing, undoPreview])
 
   const switchSkin = useCallback(
     async (id: SkinId) => {
@@ -260,6 +278,24 @@ function App(): React.JSX.Element {
               <p>{info?.slogan ?? APP_SLOGAN}</p>
             </div>
             <div className="topbar-actions">
+              <button
+                type="button"
+                className={`alert-badge${alerts.total > 0 ? ' has-alerts' : ''}`}
+                aria-label={
+                  alerts.total > 0
+                    ? `临期与补货提醒：${alerts.total} 项，点击查看库存`
+                    : '暂无临期或补货提醒'
+                }
+                title={
+                  alerts.total > 0
+                    ? `已过期 ${alerts.expired.length} · 今天到期 ${alerts.today.length} · 临期 ${alerts.nearExpiry.length} · 低库存 ${alerts.lowStock.length}`
+                    : '暂无临期或补货提醒'
+                }
+                onClick={() => setPage('inventory')}
+              >
+                <span aria-hidden="true">🔔</span>
+                {alerts.total > 0 && <span className="alert-count">{alerts.total}</span>}
+              </button>
               <div className="skin-picker" ref={skinPickerRef}>
                 <button
                   type="button"
@@ -297,11 +333,13 @@ function App(): React.JSX.Element {
               <button
                 type="button"
                 className="undo-button"
-                disabled={undoing || !canUndo}
-                title={canUndo ? '撤销最近一次消耗 / 损耗' : '没有可撤销的操作'}
+                aria-label="撤销最近一次"
+                disabled={undoing || undoPreview === null}
+                title={undoPreview !== null ? `撤销：${undoPreview.summary}` : '没有可撤销的操作'}
                 onClick={() => void undoLast()}
               >
-                {undoing ? '撤销中…' : '撤销最近一次'}
+                <span>{undoing ? '撤销中…' : '撤销最近一次'}</span>
+                {undoPreview !== null && <span className="undo-sub">{undoPreview.summary}</span>}
               </button>
             </div>
           </header>

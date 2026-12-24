@@ -1,10 +1,62 @@
-import type { OperationLogView } from '@shared/types'
+import type { OperationLog, OperationLogView, UndoPreview } from '@shared/types'
+import type { DomainCombo, DomainItemInfo } from '@domain/types'
 import { parseOperationPayload } from '@domain/undoPayload'
 import { roundQty } from '@domain/types'
 import type { Clock, Repositories } from './repositories'
 
 function formatQty(qty: number): string {
   return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 100) / 100)
+}
+
+interface LogLookups {
+  itemsById: Map<number, DomainItemInfo>
+  combosById: Map<number, DomainCombo>
+}
+
+function buildLookups(repos: Repositories): LogLookups {
+  const itemsById = new Map(repos.items.listItems().map((item) => [item.id, item]))
+  const combosById = new Map(
+    [...repos.combos.listByType('recipe'), ...repos.combos.listByType('snack_pack'), ...repos.combos.listByType('fruit_pack')]
+      .map((combo) => [combo.id, combo])
+  )
+  return { itemsById, combosById }
+}
+
+/** 按 payload 与 combo / item 名生成日志摘要（不编造）；解析失败保留兜底摘要 */
+function describeLog(log: OperationLog, lookups: LogLookups): { summary: string; note: string | null } {
+  let summary = `操作#${log.id}`
+  let note: string | null = null
+  try {
+    const payload = parseOperationPayload(log.payloadJson)
+    note = payload.note ?? null
+    const wastedQty = payload.items.reduce((acc, delta) => acc + (delta.beforeQty - delta.afterQty), 0)
+    if (log.opType === 'meal' || log.opType === 'snack') {
+      const combo = log.comboId !== null ? lookups.combosById.get(log.comboId) : null
+      summary = combo ? combo.name : `组合#${log.comboId}`
+    } else if (log.opType === 'fruit') {
+      const item = log.itemId !== null ? lookups.itemsById.get(log.itemId) : null
+      summary = item ? `吃掉 ${item.name}` : `物品#${log.itemId}`
+    } else {
+      const reason = payload.reason ? `（${payload.reason}）` : ''
+      if (log.itemId !== null) {
+        const item = lookups.itemsById.get(log.itemId)
+        summary = item
+          ? `损耗 ${item.name} ×${formatQty(roundQty(wastedQty))}${reason}`
+          : `损耗 #${log.itemId}${reason}`
+      } else {
+        const names = payload.items.map(
+          (delta) => lookups.itemsById.get(delta.itemId)?.name ?? `#${delta.itemId}`
+        )
+        summary =
+          names.length > 0
+            ? `损耗 ${names.length} 件：${names.slice(0, 3).join('、')}${names.length > 3 ? ' 等' : ''}${reason}`
+            : `损耗 #${log.id}${reason}`
+      }
+    }
+  } catch {
+    // payload 解析失败时保留兜底摘要，不让整页崩掉
+  }
+  return { summary, note }
 }
 
 /**
@@ -16,37 +68,11 @@ export function getOperationLogs(
   includeUndone: boolean
 ): OperationLogView[] {
   const { repos } = deps
-  const itemsById = new Map(repos.items.listItems().map((item) => [item.id, item]))
-  const combosById = new Map(
-    [...repos.combos.listByType('recipe'), ...repos.combos.listByType('snack_pack'), ...repos.combos.listByType('fruit_pack')]
-      .map((combo) => [combo.id, combo])
-  )
-
+  const lookups = buildLookups(repos)
   const views: OperationLogView[] = []
   for (const log of repos.logs.listLogs()) {
     if (!includeUndone && log.undone) continue
-    let summary = `操作#${log.id}`
-    let note: string | null = null
-    try {
-      const payload = parseOperationPayload(log.payloadJson)
-      note = payload.note ?? null
-      const wastedQty = payload.items.reduce((acc, delta) => acc + (delta.beforeQty - delta.afterQty), 0)
-      if (log.opType === 'meal' || log.opType === 'snack') {
-        const combo = log.comboId !== null ? combosById.get(log.comboId) : null
-        summary = combo ? combo.name : `组合#${log.comboId}`
-      } else if (log.opType === 'fruit') {
-        const item = log.itemId !== null ? itemsById.get(log.itemId) : null
-        summary = item ? `吃掉 ${item.name}` : `物品#${log.itemId}`
-      } else {
-        const item = log.itemId !== null ? itemsById.get(log.itemId) : null
-        const reason = payload.reason ? `（${payload.reason}）` : ''
-        summary = item
-          ? `损耗 ${item.name} ×${formatQty(roundQty(wastedQty))}${reason}`
-          : `损耗 #${log.itemId}${reason}`
-      }
-    } catch {
-      // payload 解析失败时保留兜底摘要，不让整页崩掉
-    }
+    const { summary, note } = describeLog(log, lookups)
     views.push({
       id: log.id,
       opType: log.opType,
@@ -59,7 +85,10 @@ export function getOperationLogs(
   return views
 }
 
-/** 顶栏撤销按钮的禁用态：是否有未撤销日志 */
-export function hasUndoable(repos: Repositories): boolean {
-  return repos.logs.getLatestActive() !== null
+/** 顶栏撤销按钮：最近一条未撤销日志的摘要；没有时返回 null */
+export function getUndoPreview(repos: Repositories): UndoPreview | null {
+  const log = repos.logs.getLatestActive()
+  if (!log) return null
+  const { summary } = describeLog(log, buildLookups(repos))
+  return { logId: log.id, opType: log.opType, summary }
 }

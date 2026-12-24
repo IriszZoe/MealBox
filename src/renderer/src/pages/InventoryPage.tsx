@@ -11,6 +11,38 @@ const CATEGORY_LABELS: Record<(typeof ITEM_CATEGORIES)[number], string> = {
 
 type ExpiryLabel = { text: string; className: string } | null
 
+type AlertFilter = 'all' | 'expired' | 'today' | 'near' | 'lowStock'
+type SortMode = 'expiry' | 'name' | 'quantity'
+
+function matchesAlertFilter(row: InventoryRowView, filter: AlertFilter): boolean {
+  switch (filter) {
+    case 'expired':
+      return row.expiryStatus === 'expired'
+    case 'today':
+      return row.expiryStatus === 'today'
+    case 'near':
+      return row.expiryStatus === 'near'
+    case 'lowStock':
+      return row.lowStock
+    default:
+      return true
+  }
+}
+
+function expiryRank(row: InventoryRowView): number {
+  if (row.quantity <= 0) return 4
+  if (row.expiryStatus === 'expired') return 0
+  if (row.expiryStatus === 'today') return 1
+  if (row.expiryStatus === 'near') return 2
+  return 3
+}
+
+function compareRows(a: InventoryRowView, b: InventoryRowView, sortMode: SortMode): number {
+  if (sortMode === 'name') return a.name.localeCompare(b.name, 'zh') || a.id - b.id
+  if (sortMode === 'quantity') return a.quantity - b.quantity || a.id - b.id
+  return expiryRank(a) - expiryRank(b) || a.id - b.id
+}
+
 function expiryLabel(row: InventoryRowView): ExpiryLabel {
   if (row.expiryStatus === 'expired') return { text: '已过期', className: 'expired-tag' }
   if (row.expiryStatus === 'today') return { text: '今天到期', className: 'today-tag' }
@@ -36,6 +68,10 @@ export function InventoryPage({
   const [loading, setLoading] = useState(true)
   const [wasteItem, setWasteItem] = useState<InventoryRowView | null>(null)
   const [editing, setEditing] = useState<InventoryRowView | 'new' | null>(null)
+  const [alertFilter, setAlertFilter] = useState<AlertFilter>('all')
+  const [search, setSearch] = useState('')
+  const [sortMode, setSortMode] = useState<SortMode>('expiry')
+  const [wastingExpired, setWastingExpired] = useState(false)
   const mountedRef = useRef(true)
 
   const reload = useCallback(async () => {
@@ -75,7 +111,50 @@ export function InventoryPage({
     [onDataChanged, reload, showToast]
   )
 
-  const visible = rows.filter((row) => row.category === category)
+  const expiredCount = rows.filter((row) => row.expiryStatus === 'expired').length
+  const todayCount = rows.filter((row) => row.expiryStatus === 'today').length
+  const nearCount = rows.filter((row) => row.expiryStatus === 'near').length
+  const lowStockCount = rows.filter((row) => row.lowStock).length
+  const actionableExpired = rows.filter(
+    (row) => row.expiryStatus === 'expired' && row.quantity > 0
+  ).length
+
+  const wasteAllExpired = useCallback(async () => {
+    if (wastingExpired) return
+    if (!window.confirm(`确定损耗全部 ${actionableExpired} 件已过期物品吗？`)) return
+    setWastingExpired(true)
+    try {
+      const res = await window.mealbox.wasteExpired()
+      if (!res.ok) {
+        showToast(res.message)
+        return
+      }
+      showToast(
+        res.data.count > 0 ? `已损耗 ${res.data.count} 件过期物品` : '没有已过期的库存'
+      )
+      if (res.data.count > 0) {
+        onDataChanged()
+        await reload()
+      }
+    } catch {
+      showToast('批量损耗失败，请稍后再试')
+    } finally {
+      setWastingExpired(false)
+    }
+  }, [actionableExpired, onDataChanged, reload, showToast, wastingExpired])
+
+  const keyword = search.trim().toLowerCase()
+  const visible = rows
+    .filter((row) => row.category === category)
+    .filter((row) => matchesAlertFilter(row, alertFilter))
+    .filter((row) => {
+      if (keyword === '') return true
+      return (
+        row.name.toLowerCase().includes(keyword) ||
+        row.sceneTags.some((tag) => tag.toLowerCase().includes(keyword))
+      )
+    })
+    .sort((a, b) => compareRows(a, b, sortMode))
 
   return (
     <div className="inventory-page">
@@ -95,10 +174,65 @@ export function InventoryPage({
         </button>
       </div>
 
+      <div className="alert-chips" role="group" aria-label="状态筛选">
+        {(
+          [
+            ['expired', '已过期', expiredCount],
+            ['today', '今天到期', todayCount],
+            ['near', '临期', nearCount],
+            ['lowStock', '低库存', lowStockCount]
+          ] as const
+        ).map(([key, label, count]) => (
+          <button
+            key={key}
+            type="button"
+            className={`scene-chip alert-chip${alertFilter === key ? ' active' : ''}`}
+            onClick={() => setAlertFilter((current) => (current === key ? 'all' : key))}
+          >
+            {label} {count}
+          </button>
+        ))}
+      </div>
+
+      <div className="inventory-tools">
+        <input
+          type="search"
+          className="seed-input inventory-search"
+          placeholder="搜索名称或场景标签"
+          aria-label="搜索库存"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+        <select
+          className="inventory-sort"
+          aria-label="排序方式"
+          value={sortMode}
+          onChange={(event) => setSortMode(event.target.value as SortMode)}
+        >
+          <option value="expiry">临期优先</option>
+          <option value="name">按名称</option>
+          <option value="quantity">按数量</option>
+        </select>
+        {actionableExpired > 0 && (
+          <button
+            type="button"
+            className="danger-button"
+            disabled={wastingExpired}
+            onClick={() => void wasteAllExpired()}
+          >
+            {wastingExpired ? '处理中…' : `一键损耗全部过期（${actionableExpired}）`}
+          </button>
+        )}
+      </div>
+
       {loading ? (
         <p className="placeholder">加载中…</p>
       ) : visible.length === 0 ? (
-        <p className="placeholder">该分类下还没有物品，点“新增物品”录入。</p>
+        <p className="placeholder">
+          {rows.some((row) => row.category === category)
+            ? '没有符合筛选 / 搜索条件的物品。'
+            : '该分类下还没有物品，点“新增物品”录入。'}
+        </p>
       ) : (
         <table className="inventory-table">
           <thead>

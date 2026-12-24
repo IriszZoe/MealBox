@@ -8,9 +8,10 @@ import { createRepositories, systemClock } from '@infrastructure/createRepositor
 import type { Repositories } from '@application/repositories'
 import { pickFruit } from '@application/pickFruit'
 import { confirmFruit } from '@application/confirmFruit'
-import { wasteItem } from '@application/wasteItem'
-import { getInventory, upsertItem, toggleFavorite } from '@application/inventory'
-import { getOperationLogs, hasUndoable } from '@application/logs'
+import { wasteExpired, wasteItem } from '@application/wasteItem'
+import { getInventory, getAlerts, upsertItem, toggleFavorite } from '@application/inventory'
+import { getOperationLogs, getUndoPreview } from '@application/logs'
+import { undoLast } from '@application/undoLast'
 import { updateSettings } from '@application/updateSettings'
 import { resetDemoData } from '@application/resetDemoData'
 
@@ -153,6 +154,40 @@ describe('wasteItem 用例', () => {
   })
 })
 
+describe('wasteExpired 一键损耗全部过期', () => {
+  it('清零全部过期库存、写一条多物品日志并可撤销', () => {
+    const repos = makeRepos()
+    const beforeCucumber = repos.inventory.getStock(15)!.quantity
+    const beforeKiwi = repos.inventory.getStock(34)!.quantity
+
+    const result = wasteExpired({ repos, clock: systemClock })
+    expect(result.count).toBe(2)
+    expect(result.names).toEqual(expect.arrayContaining(['黄瓜', '猕猴桃']))
+    expect(repos.inventory.getStock(15)?.quantity).toBe(0)
+    expect(repos.inventory.getStock(34)?.quantity).toBe(0)
+
+    const log = repos.logs.getLatestActive()
+    expect(log?.opType).toBe('waste')
+    expect(log?.itemId).toBeNull()
+    const logs = getOperationLogs({ repos, clock: systemClock }, true)
+    expect(logs[0].summary).toContain('2 件')
+    expect(logs[0].summary).toContain('过期')
+
+    undoLast({ repos, clock: systemClock })
+    expect(repos.inventory.getStock(15)?.quantity).toBe(beforeCucumber)
+    expect(repos.inventory.getStock(34)?.quantity).toBe(beforeKiwi)
+    expect(repos.logs.getLatestActive()).toBeNull()
+  })
+
+  it('没有过期库存时返回 0 且不写日志', () => {
+    const repos = makeRepos()
+    wasteExpired({ repos, clock: systemClock })
+    const second = wasteExpired({ repos, clock: systemClock })
+    expect(second.count).toBe(0)
+    expect(repos.logs.listLogs()).toHaveLength(1)
+  })
+})
+
 describe('库存管理用例', () => {
   it('getInventory 组装状态标签', () => {
     const repos = makeRepos()
@@ -287,6 +322,17 @@ describe('库存管理用例', () => {
     const repos = makeRepos()
     expectAppError(() => toggleFavorite({ repos }, 9999), ErrorCodes.ITEM_NOT_FOUND)
   })
+
+  it('getAlerts 汇总过期 / 临期 / 低库存提醒', () => {
+    const repos = makeRepos()
+    const alerts = getAlerts({ repos, clock: systemClock })
+    expect(alerts.expired).toContain('黄瓜')
+    expect(alerts.lowStock).toContain('土豆')
+    expect(alerts.nearExpiry.length + alerts.today.length).toBeGreaterThan(0)
+    expect(alerts.total).toBe(
+      alerts.expired.length + alerts.today.length + alerts.nearExpiry.length + alerts.lowStock.length
+    )
+  })
 })
 
 describe('设置与日志用例', () => {
@@ -313,7 +359,11 @@ describe('设置与日志用例', () => {
     expect(logs[1].opType).toBe('meal')
     expect(logs[1].summary).toBe('番茄炒蛋')
     expect(logs.every((entry) => entry.undone === false)).toBe(true)
-    expect(hasUndoable(repos)).toBe(true)
+    expect(getUndoPreview(repos)).toMatchObject({
+      logId: logs[0].id,
+      opType: 'waste',
+      summary: expect.stringContaining('香蕉')
+    })
   })
 
   it('includeUndone=false 过滤已撤销日志', () => {
@@ -323,7 +373,7 @@ describe('设置与日志用例', () => {
     repos.logs.markUndone(log!.id)
     expect(getOperationLogs({ repos, clock: systemClock }, true)).toHaveLength(1)
     expect(getOperationLogs({ repos, clock: systemClock }, false)).toHaveLength(0)
-    expect(hasUndoable(repos)).toBe(false)
+    expect(getUndoPreview(repos)).toBeNull()
   })
 
   it('resetDemoData 恢复演示数据', () => {
