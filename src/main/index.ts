@@ -157,6 +157,14 @@ function readSkin(): AppInfo['skin'] {
   return getSettings(repos.settings).skin
 }
 
+// 各皮肤启动底色，与 src/renderer/src/styles.css 中 .app 的 --bg 保持一致，
+// 避免深色皮肤启动时先闪现暖米色再变深
+const SKIN_BACKGROUND: Record<AppInfo['skin'], string> = {
+  warm_sun: '#fff7ec',
+  fresh_table: '#f4fbf1',
+  night_diner: '#2b2118'
+}
+
 function requireRepos(): Repositories {
   if (!repos) throw new Error('应用尚未完成初始化')
   return repos
@@ -351,10 +359,11 @@ function createWindow(): void {
     height,
     minWidth: Math.min(900, workArea.width),
     minHeight: Math.min(600, workArea.height),
+    center: true,
     frame: false,
     show: false,
     title: `${APP_NAME}（MealBox）`,
-    backgroundColor: '#fff7ec',
+    backgroundColor: SKIN_BACKGROUND[readSkin()],
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -378,7 +387,13 @@ function createWindow(): void {
   // 界面收不到任何输入。失焦/聚焦时向渲染层发送活动状态触发真实视觉变化，并在稍后再强制
   // 重绘几次，确保 deactivated 状态一定被提交，下一次激活就能正常下发。
   let repaintTimers: ReturnType<typeof setTimeout>[] = []
+  const clearRepaintTimers = (): void => {
+    for (const timer of repaintTimers) clearTimeout(timer)
+    repaintTimers = []
+  }
   const scheduleRepaint = (delays: number[]): void => {
+    // 新一轮调度覆盖上一轮未触发的重绘，避免连续失焦/聚焦时定时器累积
+    clearRepaintTimers()
     for (const delay of delays) {
       const timer = setTimeout(() => {
         if (window.isDestroyed()) return
@@ -386,10 +401,6 @@ function createWindow(): void {
       }, delay)
       repaintTimers.push(timer)
     }
-  }
-  const clearRepaintTimers = (): void => {
-    for (const timer of repaintTimers) clearTimeout(timer)
-    repaintTimers = []
   }
   const sendWindowActivity = (active: boolean): void => {
     if (window.isDestroyed()) return
@@ -446,8 +457,10 @@ function createWindow(): void {
   }
 }
 
-app.whenReady().then(() => {
-  if (needWaylandRelaunch) {
+// 以原生 Wayland 重启自身；子进程未能启动时返回 false，由调用方继续用当前进程启动，
+// 避免直接退出导致应用“消失”
+function relaunchWithWayland(): boolean {
+  try {
     const child = spawn(process.execPath, [waylandFlag, ...process.argv.slice(1)], {
       detached: true,
       stdio: 'ignore',
@@ -457,7 +470,17 @@ app.whenReady().then(() => {
         WAYLAND_CURSOR_SIZE: cursorSize
       }
     })
+    // 启动失败时 spawn 会异步触发 error，需挂监听避免未捕获异常
+    child.on('error', () => undefined)
     child.unref()
+    return child.pid !== undefined
+  } catch {
+    return false
+  }
+}
+
+app.whenReady().then(() => {
+  if (needWaylandRelaunch && relaunchWithWayland()) {
     app.exit(0)
     return
   }

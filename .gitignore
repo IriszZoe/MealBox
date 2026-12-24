@@ -10,6 +10,7 @@ npm-debug.log*
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+.vscode/
 
 # 本地运行数据库（schema.sql / seed.sql 仍随仓库提交）
 *.db

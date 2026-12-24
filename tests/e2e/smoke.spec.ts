@@ -153,3 +153,46 @@ test('设置：切换皮肤即时生效', async () => {
   await window.locator('.settings-page').getByRole('button', { name: '暖阳厨房' }).click()
   await expect(window.locator('.app')).toHaveAttribute('data-skin', 'warm_sun')
 })
+
+test('自绘标题栏：最小化 / 最大化还原 / 关闭按钮可用', async () => {
+  const window = await electronApp.firstWindow()
+  await window.waitForLoadState('domcontentloaded')
+  const bar = window.locator('.window-bar')
+  await expect(bar.getByRole('button', { name: '最小化' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: '关闭' })).toBeVisible()
+
+  // 最大化后窗口真实进入最大化，按钮切为“还原”；再点恢复原状
+  await bar.getByRole('button', { name: '最大化' }).click()
+  await expect(bar.getByRole('button', { name: '还原' })).toBeVisible()
+  await expect
+    .poll(() =>
+      electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMaximized() ?? false)
+    )
+    .toBe(true)
+
+  await bar.getByRole('button', { name: '还原' }).click()
+  await expect(bar.getByRole('button', { name: '最大化' })).toBeVisible()
+  await expect
+    .poll(() =>
+      electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMaximized() ?? false)
+    )
+    .toBe(false)
+
+  // 最小化后主进程进入最小化状态；由主进程恢复，避免影响应用收尾
+  await bar.getByRole('button', { name: '最小化' }).click()
+  await expect
+    .poll(() =>
+      electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMinimized() ?? false)
+    )
+    .toBe(true)
+  await electronApp.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows()[0]
+    w?.restore()
+    w?.show()
+  })
+  await expect
+    .poll(() =>
+      electronApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMinimized() ?? true)
+    )
+    .toBe(false)
+})
